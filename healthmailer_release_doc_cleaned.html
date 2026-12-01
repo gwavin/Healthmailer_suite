@@ -230,6 +230,8 @@ $p = Start-Process -FilePath .\payload\setup\HealthMailerSetup.exe -ArgumentList
   $handoffRoot,
   "--send-mail",
   "true",
+  "--live-sending-approved",
+  "true",
   "--sent-prescription-retention-days",
   "14"
 ) -Wait -PassThru
@@ -238,7 +240,8 @@ $p.ExitCode</code></pre>
   <p class="note">
     First test runs should use <code>SendMail=false</code> unless Outlook sending has already been
     approved for the test mailbox. Enable live sending only after the sending mailbox, user profile,
-    and governance checks are approved.
+    and governance checks are approved. Quiet live installs must also pass
+    <code>--live-sending-approved true</code>; <code>--send-mail true</code> alone is not enough.
   </p>
 
   <p class="note">

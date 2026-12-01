@@ -18,7 +18,7 @@ C:\ProgramData\HealthMailer\quarantine
 Preview changes without modifying the machine:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1 -PlanOnly
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-HealthMailer.ps1 -PlanOnly
 ```
 
 ## Standard Uninstall
@@ -26,7 +26,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1 -Pla
 Remove the scheduled task and stop any running HealthMailer process:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-HealthMailer.ps1
 ```
 
 ## Remove Published Runtime
@@ -34,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1
 If the runtime was copied to a managed location:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1 `
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-HealthMailer.ps1 `
   -PublishedRuntime 'C:\Program Files\HealthMailer'
 ```
 
@@ -43,13 +43,13 @@ powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1 `
 Only use this after confirming archives, logs, and ledger are no longer required:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1 -RemoveData
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-HealthMailer.ps1 -RemoveData
 ```
 
 ## Post-Uninstall Checks
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Test-HealthMailerUninstallState.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Test-HealthMailerUninstallState.ps1
 ```
 
 Expected state after standard uninstall:

@@ -7,7 +7,7 @@ printRxer runs where users print prescriptions to the local `printRxer` printer 
 From the suite root:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Publish-printRxer.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Publish-printRxer.ps1
 ```
 
 Default output:
@@ -38,14 +38,14 @@ Normal installation should use the release bundle GUI. The printRxer printing-ma
 Support/developer command-line installation uses both scripts:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Install-printRxerTask.ps1
-powershell -ExecutionPolicy Bypass -File .\tools\Install-PrintRxerCapturePrinter.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Install-printRxerTask.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Install-PrintRxerCapturePrinter.ps1
 ```
 
 Custom watcher paths:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Install-printRxerTask.ps1 `
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Install-printRxerTask.ps1 `
   -ExePath 'C:\Program Files\printRxer\printRxer.exe' `
   -IncomingRoot 'C:\ProgramData\printRxer\work\incoming' `
   -DataRoot 'C:\ProgramData\printRxer' `
@@ -59,7 +59,7 @@ The installer copies a header-only recipient template to the local bundled fallb
 Check the printer state:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Test-PrintRxerCapturePrinterState.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Test-PrintRxerCapturePrinterState.ps1
 ```
 
 Interactive install is also available:

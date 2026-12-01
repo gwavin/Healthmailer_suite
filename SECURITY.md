@@ -96,3 +96,44 @@ Chart/ViewPoint copy is removed/deferred and cannot be enabled in the current re
 - Shared folder ACLs cannot be fully enforced by application code.
 - PDF import workflows may have weaker original print-job identity metadata than native print capture.
 - Any future ViewPoint/chart import workflow requires separate design, security review, and local validation before clinical use.
+
+
+## Data Flow
+
+The suite stays on the workstation and the IT-managed handoff share. There is no project SMTP, Graph, or telemetry endpoint.
+
+```text
+clinical app -> printRxer XPS printer
+  -> PrintRxerPortMonitor.dll (spooler, NT AUTHORITY\SYSTEM)
+  -> local ProgramData capture folder
+  -> printRxer picker (interactive user)
+  -> validated package on the handoff share (READY + request.json + PDF + hashes)
+  -> HealthMailer watcher (approved sender user)
+  -> local Outlook COM / Healthmail
+  -> sent / failed / quarantine archives and logs
+```
+
+Packages are integrity-checked with SHA-256 of the PDF, but they are not cryptographically authenticated as coming from a printRxer installation. The handoff share ACL is the real authorisation boundary. See [HANDOFF-FOLDER-SETUP.md](docs/HANDOFF-FOLDER-SETUP.md) for the required permissions:
+
+- printRxer writers: create and write package folders under the drop root
+- HealthMailer watcher: read, lock, move, and delete under the drop root
+- recipients folder: IT write only; printRxer identities read only
+- ordinary clinical users: no browse or delete on the share unless a site explicitly approves it
+
+## What Installation Changes
+
+The installers may create or change:
+
+- `C:\Program Files\printRxer` application files and a `printRxer` scheduled task for `BUILTIN\Users`
+- `C:\ProgramData\printRxer` working, log, config, and local handoff folders
+- `C:\ProgramData\HealthMailer\app` application files, `healthmailer.settings.json`, and a `HealthMailer` scheduled task for the intended sender user
+- `PrintRxerPortMonitor.dll` under `%SystemRoot%\System32`, loaded by the Print Spooler as SYSTEM, with a restricted DACL
+- the printRxer XPS print queue and a package-aware driver that depends on the inbox Microsoft XPS core driver
+- optional import of an IT-provided Authenticode certificate into LocalMachine\TrustedPublisher only, when an administrator explicitly passes `-ImportSigningCertificate`; Root import is never the default and requires `-AllowTrustedRootImport`
+- no default import of `CN=PrintRxer Driver Test`, and no exportable test-certificate generation during install
+
+Uninstall removes the tasks, printer, port monitor, application files, and any certificate the installer recorded as imported (plus leftover PrintRxer test certificates). ProgramData evidence is preserved unless `--remove-data` is used.
+
+## Signing, SBOM, and License
+
+Release binaries and PowerShell scripts should be Authenticode-signed and timestamped with an IT- or publisher-provided certificate. See [CODE-SIGNING.md](docs/CODE-SIGNING.md) and `tools\Sign-PrintRxer.ps1`. Generate a CycloneDX SBOM with `tools\New-PrintRxerSbom.ps1` after publishing; this suite has no third-party NuGet dependencies, so the SBOM lists first-party components plus the shared .NET 10 Desktop Runtime. A public license has not been chosen yet; see `LICENSE`.

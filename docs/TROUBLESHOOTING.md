@@ -17,7 +17,7 @@ Start-ScheduledTask -TaskName HealthMailer
 Reinstall task:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Install-HealthMailerTask.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Install-HealthMailerTask.ps1
 ```
 
 ## Packages Remain In Handoff Folder

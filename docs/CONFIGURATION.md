@@ -143,7 +143,7 @@ HealthMailer.exe --process-once --config C:\ProgramData\HealthMailer\healthmaile
 Quiet install can set sent prescription PDF retention explicitly:
 
 ```powershell
-.\payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --sent-prescription-retention-days 14
+.\payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --live-sending-approved true --sent-prescription-retention-days 14
 ```
 
 ## Scripted IT Configuration
@@ -151,7 +151,7 @@ Quiet install can set sent prescription PDF retention explicitly:
 For managed deployment, write `healthmailer.settings.json` using standard configuration management, then install the task:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Install-HealthMailerTask.ps1 `
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Install-HealthMailerTask.ps1 `
   -ExePath 'C:\ProgramData\HealthMailer\app\HealthMailer.exe' `
   -ConfigPath 'C:\ProgramData\HealthMailer\healthmailer.settings.json'
 ```

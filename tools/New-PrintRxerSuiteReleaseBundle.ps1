@@ -406,8 +406,12 @@ try {
         'Install-PrintRxerQueue.ps1',
         'Uninstall-PrintRxerCapturePrinter.ps1',
         'PrintRxerSigningCertificates.ps1',
+        'Install-HealthMailerTask.ps1',
+        'Uninstall-HealthMailer.ps1',
+        'Uninstall-printRxer.ps1',
         'Test-PrintRxerSuiteHealth.ps1',
-        'New-PrintRxerSupportBundle.ps1'
+        'New-PrintRxerSupportBundle.ps1',
+        'New-PrintRxerSbom.ps1'
     )) {
         Copy-RequiredFile (Join-Path '.\tools' $tool) (Join-Path $suiteRoot ('payload\tools\' + $tool))
     }
@@ -444,7 +448,7 @@ Enterprise deployment examples:
 
   HealthMailer sending machine:
     Run as the intended Outlook/Healthmail sender user. Do not assume a system-context install will work with Outlook COM.
-  payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true
+  payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --live-sending-approved true
   payload\setup\HealthMailerSetup.exe --validate
 
   Same-machine pilot:
@@ -536,7 +540,7 @@ Install from this folder:
   HealthMailerSetup.exe
 
 Quiet install:
-  HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true
+  HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --live-sending-approved true
 
 Validate:
   HealthMailerSetup.exe --validate

@@ -45,14 +45,14 @@ Create a release bundle from the project root:
 ```powershell
 dotnet run --project .\tests\HealthMailer.Tests\HealthMailer.ContractTests.csproj
 dotnet run --project .\apps\PrintRxerV3\tests\PrintRxerV3.ContractTests.csproj
-powershell -ExecutionPolicy Bypass -File .\tools\New-PrintRxerSuiteReleaseBundle.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\New-PrintRxerSuiteReleaseBundle.ps1
 ```
 
 The generated ZIPs are written under `dist\`. For normal installation, use `printRxerSuite-<version>.zip`, extract it, and run `PrintRxerSuiteInstaller.exe`.
 
 `Validate installation` shows live progress and check details in the suite window (including scheduled tasks, printer capture queue readiness, HealthMailer live-send vs dry-run mode, classic Outlook COM registration, system free disk space, and port monitor ACLs), followed by a completion message. It checks local suite health; it does not send email or repair the installation. A stalled check stops after two minutes. Results remain in the window and can be copied in one click (`Copy output`) or exported to a timestamped diagnostic report (`Save report...`).
 
-See [Signing HealthMailer releases](docs/CODE-SIGNING.md) for the IT signing arrangement and `-SignCertThumbprint` Authenticode signing stage in `New-PrintRxerSuiteReleaseBundle.ps1`.
+See [Signing HealthMailer releases](docs/CODE-SIGNING.md) and `tools\Sign-PrintRxer.ps1` for the IT signing arrangement and `-SignCertThumbprint` Authenticode signing stage in `New-PrintRxerSuiteReleaseBundle.ps1`. After publishing, generate a CycloneDX SBOM with `tools\New-PrintRxerSbom.ps1`. A license has not been chosen yet; see [LICENSE](LICENSE). Security, data flow, share permissions, and installer changes are documented in [SECURITY.md](SECURITY.md) and [HANDOFF-FOLDER-SETUP.md](docs/HANDOFF-FOLDER-SETUP.md).
 
 Normal IT handoff starts with `PrintRxerSuiteInstaller.exe --smoke-test` from the extracted bundle folder. It validates the bundle layout without installing anything and writes `PrintRxerSuiteInstaller.smoke-test.log` beside the suite installer where possible. The full deterministic deployment flow is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -64,7 +64,7 @@ Run commands from the extracted suite ZIP root when IT deployment tooling requir
 .\payload\setup\printRxerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming"
 .\payload\setup\printRxerSetup.exe --validate
 
-.\payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --sent-prescription-retention-days 14
+.\payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --live-sending-approved true --sent-prescription-retention-days 14
 .\payload\setup\HealthMailerSetup.exe --validate
 ```
 

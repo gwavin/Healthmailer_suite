@@ -35,7 +35,7 @@ HealthMailer can be installed by itself on the Outlook/Healthmail machine. It do
 Publish the single-file EXE:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Publish-HealthMailer.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Publish-HealthMailer.ps1
 ```
 
 Run the setup wizard:
@@ -134,13 +134,13 @@ HealthMailer.exe --validate
 Uninstall scheduled task:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-HealthMailer.ps1
 ```
 
 Remove local HealthMailer data as well:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1 -RemoveData
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-HealthMailer.ps1 -RemoveData
 ```
 
 ## ViewPoint Import

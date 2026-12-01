@@ -68,6 +68,8 @@ $p = Start-Process -FilePath .\payload\setup\HealthMailerSetup.exe -ArgumentList
   $handoffRoot,
   "--send-mail",
   "true",
+  "--live-sending-approved",
+  "true",
   "--sent-prescription-retention-days",
   "14"
 ) -Wait -PassThru
