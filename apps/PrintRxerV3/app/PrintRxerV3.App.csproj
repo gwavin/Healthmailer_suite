@@ -12,4 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\src\PrintRxerV3.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\src\shared\WindowsPowerShellHost.cs" Link="Shared\WindowsPowerShellHost.cs" />
+  </ItemGroup>
 </Project>

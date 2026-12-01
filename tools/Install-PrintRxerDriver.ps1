@@ -396,7 +396,6 @@ public static class PrintRxerDriverApi
     if ($CreateQueue) {
         Write-Step 'Creating or updating printRxer queue.'
         $arguments = @(
-            '-ExecutionPolicy', 'Bypass',
             '-File', $queueScript
         )
         if ($SetAsDefault) {

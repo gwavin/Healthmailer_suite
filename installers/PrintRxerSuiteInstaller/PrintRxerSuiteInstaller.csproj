@@ -19,4 +19,7 @@
       <_Parameter1>HealthMailer.Tests</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\shared\WindowsPowerShellHost.cs" Link="Shared\WindowsPowerShellHost.cs" />
+  </ItemGroup>
 </Project>

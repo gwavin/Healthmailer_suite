@@ -3,13 +3,15 @@ using System.ComponentModel;
 using System.Security.Principal;
 using System.Text;
 
+using PrintRxer.Shared;
+
 namespace PrintRxerSuiteInstaller;
 
 internal static class ProcessRunner
 {
-    public static string Run(string fileName, string arguments = "", bool requireSuccess = true, bool elevate = false)
+    public static string Run(string fileName, string arguments = "", bool requireSuccess = true, bool elevate = false, string? workingDirectory = null)
     {
-        ProcessResult result = RunForResult(fileName, arguments, elevate);
+        ProcessResult result = RunForResult(fileName, arguments, elevate, workingDirectory: workingDirectory);
         if (requireSuccess && result.ExitCode != 0)
         {
             string detail = string.IsNullOrWhiteSpace(result.Output) ? "No further detail was reported." : result.Output;
@@ -20,7 +22,7 @@ internal static class ProcessRunner
     }
 
     public static ProcessResult RunForResult(string fileName, string arguments = "", bool elevate = false, Action? whileWaiting = null,
-        IProgress<string>? progress = null, TimeSpan? timeout = null)
+        IProgress<string>? progress = null, TimeSpan? timeout = null, string? workingDirectory = null)
     {
         bool shouldElevate = elevate && !IsAdministrator();
         using Process process = new()
@@ -34,7 +36,7 @@ internal static class ProcessRunner
                 CreateNoWindow = !shouldElevate,
                 RedirectStandardOutput = !shouldElevate,
                 RedirectStandardError = !shouldElevate,
-                WorkingDirectory = SuitePaths.BundleRoot
+                WorkingDirectory = workingDirectory ?? SuitePaths.BundleRoot
             }
         };
 
@@ -95,13 +97,12 @@ internal static class ProcessRunner
 
     public static string PowerShellFile(string scriptPath, string arguments = "", bool requireSuccess = true, bool elevate = false)
     {
-        return Run("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + scriptPath + "\" " + arguments, requireSuccess, elevate);
+        return Run(WindowsPowerShellHost.ExecutablePath, WindowsPowerShellHost.FileArguments(scriptPath, arguments), requireSuccess, elevate, WindowsPowerShellHost.SafeWorkingDirectory);
     }
 
     public static string PowerShell(string command, bool requireSuccess = true)
     {
-        string escaped = command.Replace("\"", "\\\"", StringComparison.Ordinal);
-        return Run("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + escaped + "\"", requireSuccess);
+        return Run(WindowsPowerShellHost.ExecutablePath, WindowsPowerShellHost.CommandArguments(command), requireSuccess, workingDirectory: WindowsPowerShellHost.SafeWorkingDirectory);
     }
 
     public static void Start(string fileName, string arguments = "", bool elevate = false)

@@ -13,4 +13,7 @@
   <ItemGroup>
     <Compile Remove="tests\**\*.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\shared\WindowsPowerShellHost.cs" Link="Shared\WindowsPowerShellHost.cs" />
+  </ItemGroup>
 </Project>

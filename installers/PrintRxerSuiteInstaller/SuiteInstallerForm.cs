@@ -5,6 +5,8 @@ using System.Text;
 using System.Text.Json;
 using System.Windows.Forms;
 
+using PrintRxer.Shared;
+
 namespace PrintRxerSuiteInstaller;
 
 [SupportedOSPlatform("windows")]
@@ -844,8 +846,8 @@ internal sealed class SuiteInstallerForm : Form
         try
         {
             ProcessResult result = await Task.Run(() => ProcessRunner.RunForResult(
-                "powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + SuitePaths.ValidationScriptPath + "\"",
-                progress: progress, timeout: TimeSpan.FromMinutes(2)));
+                WindowsPowerShellHost.ExecutablePath, WindowsPowerShellHost.FileArguments(SuitePaths.ValidationScriptPath, nonInteractive: true),
+                progress: progress, timeout: TimeSpan.FromMinutes(2), workingDirectory: WindowsPowerShellHost.SafeWorkingDirectory));
             _validationStatus.Text = string.IsNullOrWhiteSpace(result.Output)
                 ? "Validation returned no details. The installation could not be confirmed."
                 : result.ExitCode switch

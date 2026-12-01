@@ -269,7 +269,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
         SkipBuild = [bool]$SkipBuild
     }
 
-    $elevatedProcess = Start-Process -FilePath $powershellExe -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-OptionsPath', $relaunchOptionsPath) -PassThru -Wait
+    $elevatedProcess = Start-Process -FilePath $powershellExe -Verb RunAs -ArgumentList @('-NoProfile', '-File', $PSCommandPath, '-OptionsPath', $relaunchOptionsPath) -PassThru -Wait
     Write-BootstrapTrace ("Elevated child exit code: " + $elevatedProcess.ExitCode)
     if ($null -eq $elevatedProcess) {
         throw 'Failed to launch elevated port-monitor install process.'

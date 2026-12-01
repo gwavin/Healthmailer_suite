@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Text.Json;
 using System.Windows.Forms;
+using PrintRxer.Shared;
 
 namespace HealthMailer;
 
@@ -309,8 +310,9 @@ public static class Program
             "Start-ScheduledTask -TaskName 'HealthMailer'";
         using Process process = Process.Start(new ProcessStartInfo
         {
-            FileName = "powershell.exe",
-            Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"" + command.Replace("\"", "\\\"") + "\"",
+            FileName = WindowsPowerShellHost.ExecutablePath,
+            Arguments = WindowsPowerShellHost.CommandArguments(command),
+            WorkingDirectory = WindowsPowerShellHost.SafeWorkingDirectory,
             UseShellExecute = false,
             CreateNoWindow = true
         }) ?? throw new InvalidOperationException("Could not start schtasks.exe.");

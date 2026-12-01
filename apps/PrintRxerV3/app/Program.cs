@@ -5,6 +5,7 @@ using PrintRxerV3.Capture;
 using PrintRxerV3.Metadata;
 using PrintRxerV3.Notifications;
 using PrintRxerV3.Recipients;
+using PrintRxer.Shared;
 
 namespace PrintRxerV3.App;
 
@@ -346,8 +347,9 @@ public static class Program
             "Start-ScheduledTask -TaskName 'printRxer'";
         using System.Diagnostics.Process process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
         {
-            FileName = "powershell.exe",
-            Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"" + command.Replace("\"", "\\\"") + "\"",
+            FileName = WindowsPowerShellHost.ExecutablePath,
+            Arguments = WindowsPowerShellHost.CommandArguments(command),
+            WorkingDirectory = WindowsPowerShellHost.SafeWorkingDirectory,
             UseShellExecute = false,
             CreateNoWindow = true
         }) ?? throw new InvalidOperationException("Could not start powershell.exe.");
