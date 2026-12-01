@@ -60,7 +60,7 @@ internal static class HealthMailerInstallerEngine
             Logging = new { MaxLogBytes = 10485760, MaxLogFiles = 5 },
             SendMail = options.SendMail,
             ConfigCreatedByInstaller = true,
-            LiveSendingApproved = options.SendMail,
+            LiveSendingApproved = options.LiveSendingApproved,
             AllowedRecipientDomains = new[] { "healthmail.ie", "hse.ie", "nmh.ie", "rotunda.ie" }
         };
 
