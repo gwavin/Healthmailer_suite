@@ -28,7 +28,7 @@ Chart/ViewPoint copy is removed/deferred in the current release. It is not a sup
 | `WriteHtmlSummary` | Enables self-contained `summary.html`. | `false` |
 | `SendMail` | Sends through Outlook when true and live sending is explicitly approved. Dry-run/no-send when false. | `false` |
 | `ConfigCreatedByInstaller` | Marker written by HealthMailer setup for installed configurations. | `false` |
-| `LiveSendingApproved` | Required marker for live Outlook sending. Quiet install sets this only when `--send-mail true` is explicitly requested. | `false` |
+| `LiveSendingApproved` | Separate approval flag required for live Outlook sending. Quiet install sets this only when `--live-sending-approved true` is explicitly requested; `--send-mail true` alone is not enough. | `false` |
 | `AllowedRecipientDomains` | Final HealthMailer send-boundary recipient domain allow-list. | `healthmail.ie`, `hse.ie`, `nmh.ie`, `rotunda.ie` |
 | `Logging.MaxLogBytes` | Active log size cap before rotation. | `10485760` |
 | `Logging.MaxLogFiles` | Number of rotated logs to keep. | `5` |
@@ -132,7 +132,7 @@ Key fields include `IncomingRoot`, `ProcessedRoot`, `DeferredRoot`, `LocalOutbox
 HealthMailer.exe --validate --config C:\ProgramData\HealthMailer\healthmailer.settings.json
 ```
 
-If `SendMail=false`, validation does not require Outlook COM registration and processed packages are archived under `validated-no-send` with `MailSent=false`. If `SendMail=true`, `LiveSendingApproved=true` is required and validation checks Outlook COM registration.
+If `SendMail=false`, validation does not require Outlook COM registration and processed packages are archived under `validated-no-send` with `MailSent=false`. If `SendMail=true`, `LiveSendingApproved=true` must also be set independently and validation checks Outlook COM registration.
 
 ## Process Once
 
@@ -143,7 +143,7 @@ HealthMailer.exe --process-once --config C:\ProgramData\HealthMailer\healthmaile
 Quiet install can set sent prescription PDF retention explicitly:
 
 ```powershell
-.\payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --sent-prescription-retention-days 14
+.\payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --live-sending-approved true --sent-prescription-retention-days 14
 ```
 
 ## Scripted IT Configuration
@@ -151,7 +151,7 @@ Quiet install can set sent prescription PDF retention explicitly:
 For managed deployment, write `healthmailer.settings.json` using standard configuration management, then install the task:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Install-HealthMailerTask.ps1 `
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Install-HealthMailerTask.ps1 `
   -ExePath 'C:\ProgramData\HealthMailer\app\HealthMailer.exe' `
   -ConfigPath 'C:\ProgramData\HealthMailer\healthmailer.settings.json'
 ```

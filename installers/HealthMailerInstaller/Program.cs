@@ -120,13 +120,30 @@ internal static class Program
                     return MissingRequiredArgument;
                 }
 
+                if (sendMail && GetOption(args, "--live-sending-approved") is null)
+                {
+                    log("Missing required argument: --live-sending-approved true|false (required when --send-mail true).");
+                    return MissingRequiredArgument;
+                }
+
+                if (!TryGetBoolOption(args, "--live-sending-approved", out bool liveSendingApproved, out error))
+                {
+                    if (sendMail)
+                    {
+                        log(error ?? "Invalid --live-sending-approved value.");
+                        return MissingRequiredArgument;
+                    }
+
+                    liveSendingApproved = false;
+                }
+
                 if (!TryGetIntOption(args, "--sent-prescription-retention-days", defaultValue: 14, out int retentionDays, out error))
                 {
                     log(error ?? "Invalid --sent-prescription-retention-days value.");
                     return MissingRequiredArgument;
                 }
 
-                HealthMailerInstallerEngine.Install(new InstallOptions(handoffRoot, sendMail, retentionDays), log);
+                HealthMailerInstallerEngine.Install(new InstallOptions(handoffRoot, SendMail: sendMail, LiveSendingApproved: liveSendingApproved, SentPrescriptionRetentionDays: retentionDays), log);
                 log("HealthMailer quiet install completed.");
                 return Success;
             }
@@ -294,7 +311,7 @@ if ($task) {
 HealthMailerSetup.exe
 
 Usage:
-  HealthMailerSetup.exe --quiet --handoff-root <path> --send-mail true|false [--sent-prescription-retention-days <days>]
+  HealthMailerSetup.exe --quiet --handoff-root <path> --send-mail true|false [--live-sending-approved true|false] [--sent-prescription-retention-days <days>]
   HealthMailerSetup.exe --uninstall --quiet [--remove-data]
   HealthMailerSetup.exe --validate
   HealthMailerSetup.exe --help
@@ -330,6 +347,11 @@ Exit codes:
         if (HasOptionWithoutValue(args, "--send-mail"))
         {
             return "--send-mail requires true or false.";
+        }
+
+        if (HasOptionWithoutValue(args, "--live-sending-approved"))
+        {
+            return "--live-sending-approved requires true or false.";
         }
 
         if (HasOptionWithoutValue(args, "--sent-prescription-retention-days"))

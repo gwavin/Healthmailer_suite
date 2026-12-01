@@ -82,7 +82,7 @@ The `--output` folder receives HealthMailer packages:
 The installer script registers a task named `printRxer`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Install-printRxerTask.ps1 `
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Install-printRxerTask.ps1 `
   -IncomingRoot 'C:\ProgramData\printRxer\work\incoming' `
   -ProcessedRoot 'C:\ProgramData\printRxer\processed' `
   -HandoffRoot 'C:\ProgramData\printRxer\handoff'

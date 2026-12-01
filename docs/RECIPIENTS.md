@@ -1,5 +1,7 @@
 # Recipient Lists
 
+The installer ships a header-only template in `assets/recipients/recipients.csv` and a documented example in `assets/recipients/recipients.example.csv`. It never writes a live recipient list onto the handoff share. IT must place the approved `recipients.csv` on the share before go-live.
+
 The preferred recipient list lives here:
 
 ```text

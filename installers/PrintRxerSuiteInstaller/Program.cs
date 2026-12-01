@@ -2,6 +2,8 @@ using System.Runtime.Versioning;
 using System.Text;
 using System.Windows.Forms;
 
+using PrintRxer.Shared;
+
 namespace PrintRxerSuiteInstaller;
 
 internal static class Program
@@ -38,6 +40,23 @@ internal static class Program
         }
 
         int exitCode = results.All(result => result.Exists) ? 0 : 2;
+        if (exitCode == 0)
+        {
+            try
+            {
+                IEnumerable<string> required = results.Select(result => result.RelativePath)
+                    .Concat(ReleaseManifest.EnumeratePayloadFiles(SuitePaths.BundleRoot));
+                ReleaseManifest.Verify(SuitePaths.BundleRoot, required);
+                Console.WriteLine("OK   SHA256SUMS.txt integrity");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FAIL SHA256SUMS.txt integrity");
+                Console.WriteLine(ex.Message);
+                exitCode = 2;
+            }
+        }
+
         WriteSmokeTestLog(results, exitCode);
         return exitCode;
     }

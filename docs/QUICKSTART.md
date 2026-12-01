@@ -12,8 +12,8 @@ dotnet run --project .\apps\PrintRxerV3\tests\PrintRxerV3.ContractTests.csproj
 ## 2. Publish Apps
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Publish-printRxer.ps1
-powershell -ExecutionPolicy Bypass -File .\tools\Publish-HealthMailer.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Publish-printRxer.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Publish-HealthMailer.ps1
 ```
 
 ## 3. Configure Local Handoff
@@ -39,9 +39,9 @@ On the machine where users will print prescriptions, install printRxer printing.
 For support/developer command-line installation, install the watcher and capture printer with the same handoff path:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Install-printRxerTask.ps1 `
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Install-printRxerTask.ps1 `
   -HandoffRoot '\\server\HealthMailerDrop$\incoming'
-powershell -ExecutionPolicy Bypass -File .\tools\Install-PrintRxerCapturePrinter.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Install-PrintRxerCapturePrinter.ps1
 ```
 
 The printer capture step creates the `printRxer` printer queue, the `printrx:` port, and the PrintRxer XPS driver. It requires Administrator/UAC approval and is part of printRxer, not an optional normal install component.
@@ -57,7 +57,7 @@ Interactive support path:
 Scripted refresh:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Install-HealthMailerTask.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Install-HealthMailerTask.ps1
 ```
 
 For a separate HealthMailer sending machine, configure the same UNC handoff folder in `C:\ProgramData\HealthMailer\healthmailer.settings.json` or via `HealthMailer.exe --install`. HealthMailer does not install printer capture.
@@ -101,14 +101,14 @@ Get-ChildItem C:\ProgramData\HealthMailer\sent -Recurse -Filter result.json | Se
 Preview:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-printRxer.ps1 -PlanOnly
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1 -PlanOnly
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-printRxer.ps1 -PlanOnly
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-HealthMailer.ps1 -PlanOnly
 ```
 
 Remove tasks/processes while preserving data:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-printRxer.ps1
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-HealthMailer.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-printRxer.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-HealthMailer.ps1
 ```
 

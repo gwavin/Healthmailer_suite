@@ -44,6 +44,13 @@ internal sealed class InstallForm : Form
         AutoSize = true,
         Checked = false
     };
+    private readonly CheckBox _liveSendingApprovedCheckBox = new()
+    {
+        Text = "I confirm live sending is approved for this Healthmail sender",
+        AutoSize = true,
+        Checked = false,
+        Enabled = false
+    };
     private readonly ComboBox _sentPrescriptionRetention = new()
     {
         DropDownStyle = ComboBoxStyle.DropDownList,
@@ -69,6 +76,14 @@ internal sealed class InstallForm : Form
             new RetentionChoice("Keep sent prescription PDFs indefinitely", 0)
         });
         _sentPrescriptionRetention.SelectedIndex = 1;
+        _sendMailCheckBox.CheckedChanged += (_, _) =>
+        {
+            _liveSendingApprovedCheckBox.Enabled = _sendMailCheckBox.Checked;
+            if (!_sendMailCheckBox.Checked)
+            {
+                _liveSendingApprovedCheckBox.Checked = false;
+            }
+        };
         ShowFolderStep();
     }
 
@@ -118,7 +133,9 @@ internal sealed class InstallForm : Form
         layout.Controls.Add(Spacer(12));
         layout.Controls.Add(CreateWrappedLabel("HealthMailer must run on the Windows account with the approved classic Outlook/Healthmail profile.", 40));
         layout.Controls.Add(_sendMailCheckBox);
-        layout.Controls.Add(CreateWrappedLabel("Leave this unchecked for dry-run validation. Check it only when this installer is being run by the approved Outlook/Healthmail sender user and live sending is approved.", 50));
+        layout.Controls.Add(CreateWrappedLabel("Leave this unchecked for dry-run validation. Checking it does not start sending until the approval box below is also checked.", 40));
+        layout.Controls.Add(_liveSendingApprovedCheckBox);
+        layout.Controls.Add(CreateWrappedLabel("Required for live sending. Check this only when this installer is being run by the approved Outlook/Healthmail sender user and live sending has been explicitly approved.", 50));
         layout.Controls.Add(Spacer(8));
         layout.Controls.Add(CreateWrappedLabel("Successful-send prescription retention:", 26));
         layout.Controls.Add(_sentPrescriptionRetention);
@@ -147,9 +164,12 @@ internal sealed class InstallForm : Form
         layout.Controls.Add(CreateWrappedLabel("HealthMailer will watch:", 30));
         layout.Controls.Add(_reviewText);
         layout.Controls.Add(CreateWrappedLabel("Successful sent prescription PDF retention: " + SelectedRetentionDescription(), 34));
-        string mode = _sendMailCheckBox.Checked
-            ? "Live Outlook sending will be enabled for approved recipient domains."
-            : "Dry-run/no-send mode will be enabled; packages will validate but no email will be sent.";
+        string mode = (_sendMailCheckBox.Checked, _liveSendingApprovedCheckBox.Checked) switch
+        {
+            (true, true) => "Live Outlook sending will be enabled for approved recipient domains.",
+            (true, false) => "SendMail will be set, but live sending is not approved; HealthMailer will not send mail until approval is set in configuration.",
+            _ => "Dry-run/no-send mode will be enabled; packages will validate but no email will be sent."
+        };
         layout.Controls.Add(CreateWrappedLabel("After installation, HealthMailer will run as this Windows user. " + mode, 60));
         _statusPanel.Controls.Clear();
         layout.Controls.Add(_statusPanel);
@@ -279,7 +299,7 @@ internal sealed class InstallForm : Form
     {
         DialogResult confirm = MessageBox.Show(
             this,
-                "Install HealthMailer watching this handoff folder?\n\n" + _selectedHandoffRoot + "\n\nLive Outlook sending: " + (_sendMailCheckBox.Checked ? "enabled" : "disabled") + "\nSent prescription PDF retention: " + SelectedRetentionDescription(),
+                "Install HealthMailer watching this handoff folder?\n\n" + _selectedHandoffRoot + "\n\nLive Outlook sending: " + (_sendMailCheckBox.Checked ? "enabled" : "disabled") + "\nLive sending approved: " + (_liveSendingApprovedCheckBox.Checked ? "yes" : "no") + "\nSent prescription PDF retention: " + SelectedRetentionDescription(),
             Text,
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question);
@@ -294,7 +314,7 @@ internal sealed class InstallForm : Form
 
         try
         {
-            HealthMailerInstallerEngine.Install(new InstallOptions(_selectedHandoffRoot, _sendMailCheckBox.Checked, SelectedRetentionDays()), AppendStatus);
+            HealthMailerInstallerEngine.Install(new InstallOptions(_selectedHandoffRoot, SendMail: _sendMailCheckBox.Checked, LiveSendingApproved: _liveSendingApprovedCheckBox.Checked, SentPrescriptionRetentionDays: SelectedRetentionDays()), AppendStatus);
             AppendStatus("Install completed successfully.");
             MessageBox.Show(this, "HealthMailer was installed successfully. Click OK to close setup.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             Close();

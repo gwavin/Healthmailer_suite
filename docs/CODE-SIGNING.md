@@ -15,12 +15,24 @@ The lowest deployment effort is to give IT a release already signed by the appro
 `tools\New-PrintRxerSuiteReleaseBundle.ps1` includes an optional Authenticode SHA-256 signing and verification stage (`-SignCertThumbprint` and `-TimestampServer`) that runs **before** `SHA256SUMS.txt` manifests and ZIP archives are generated:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\New-PrintRxerSuiteReleaseBundle.ps1 `
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\New-PrintRxerSuiteReleaseBundle.ps1 `
     -SignCertThumbprint "<APPROVED_CODE_SIGNING_THUMBPRINT>" `
     -TimestampServer "http://timestamp.digicert.com"
 ```
 
-When `-SignCertThumbprint` is omitted, bundles build unsigned (`SigningState: unsigned` in `BUILD-METADATA.txt`). Note that the existing `printRxer` XPS driver test-certificate catalog (`driver-package\`) remains a separate driver-signing track and is intentionally not overwritten by application Authenticode signing.
+When `-SignCertThumbprint` is omitted, bundles build unsigned (`SigningState: unsigned` in `BUILD-METADATA.txt`).
+
+You can also sign an already-published folder with `tools\Sign-PrintRxer.ps1`:
+
+```powershell
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Sign-PrintRxer.ps1 `
+    -CertThumbprint "<APPROVED_CODE_SIGNING_THUMBPRINT>" `
+    -Path .\dist\printRxerSuite-<version> `
+    -TimestampServer "http://timestamp.digicert.com" `
+    -IncludeDriverCatalog
+```
+
+The XPS driver catalog is a separate Windows driver-signing track. Do not use the lab-only `CN=PrintRxer Driver Test` certificate on production machines, and do not import any test certificate into LocalMachine\Root. Have hospital IT or a Windows Hardware Dev Center / attestation process sign `printrxerxpsdrv.cat` with an approved certificate. After signing, regenerate `SHA256SUMS.txt`.
 
 ## Minimal IT request
 

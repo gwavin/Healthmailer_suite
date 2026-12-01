@@ -57,7 +57,7 @@ function Copy-RequiredDirectory {
     }
 }
 
-function Assert-SelfContainedExecutable {
+function Assert-FrameworkDependentExecutable {
     param(
         [string]$Path,
         [string]$Name
@@ -68,9 +68,9 @@ function Assert-SelfContainedExecutable {
     }
 
     $file = Get-Item -LiteralPath $Path
-    $minimumSelfContainedBytes = 50MB
-    if ($file.Length -lt $minimumSelfContainedBytes) {
-        throw "$Name appears to be framework-dependent because it is only $($file.Length) bytes. Release EXEs must be self-contained and must not require a separate .NET Desktop Runtime install."
+    $maximumFrameworkDependentBytes = 80MB
+    if ($file.Length -gt $maximumFrameworkDependentBytes) {
+        throw "$Name appears to be self-contained because it is $($file.Length) bytes. Release EXEs must be framework-dependent and require the .NET 10 Desktop Runtime on the target machine, so the runtime can be patched by Windows Update or IT."
     }
 }
 
@@ -82,6 +82,14 @@ function Write-Manifest {
         Sort-Object FullName |
         ForEach-Object {
             $relative = $_.FullName.Substring($rootWithSlash.Length).Replace('\', '/')
+            $excluded = ($relative -ieq 'SHA256SUMS.txt') -or
+                ($relative -like '*.log') -or
+                ($relative -like '*/bin/logs/*') -or
+                ($relative -like 'bin/logs/*') -or
+                ($relative -like '*/_publish/*')
+            if ($excluded) {
+                return
+            }
             $hash = Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256
             $hash.Hash.ToLowerInvariant() + "  " + $relative
         }
@@ -328,7 +336,7 @@ try {
         dotnet publish .\installers\PrintRxerV3Installer\PrintRxerV3Installer.csproj `
             -c Release `
             -r win-x64 `
-            --self-contained true `
+            --self-contained false `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:PublishReadyToRun=true `
@@ -343,7 +351,7 @@ try {
         dotnet publish .\installers\HealthMailerInstaller\HealthMailerInstaller.csproj `
             -c Release `
             -r win-x64 `
-            --self-contained true `
+            --self-contained false `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:PublishReadyToRun=true `
@@ -358,7 +366,7 @@ try {
         dotnet publish .\installers\PrintRxerSuiteInstaller\PrintRxerSuiteInstaller.csproj `
             -c Release `
             -r win-x64 `
-            --self-contained true `
+            --self-contained false `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:PublishReadyToRun=true `
@@ -369,11 +377,11 @@ try {
             throw "printRxer suite installer publish failed with exit code $LASTEXITCODE"
         }
 
-        Assert-SelfContainedExecutable (Join-Path $printRxerPublish 'printRxer.exe') 'printRxer runtime'
-        Assert-SelfContainedExecutable (Join-Path $healthMailerPublish 'HealthMailer.exe') 'HealthMailer runtime'
-        Assert-SelfContainedExecutable (Join-Path $installerPublish 'printRxerInstaller.exe') 'printRxer installer'
-        Assert-SelfContainedExecutable (Join-Path $healthMailerInstallerPublish 'HealthMailerInstaller.exe') 'HealthMailer installer'
-        Assert-SelfContainedExecutable (Join-Path $suiteInstallerPublish 'PrintRxerSuiteInstaller.exe') 'printRxer suite installer'
+        Assert-FrameworkDependentExecutable (Join-Path $printRxerPublish 'printRxer.exe') 'printRxer runtime'
+        Assert-FrameworkDependentExecutable (Join-Path $healthMailerPublish 'HealthMailer.exe') 'HealthMailer runtime'
+        Assert-FrameworkDependentExecutable (Join-Path $installerPublish 'printRxerInstaller.exe') 'printRxer installer'
+        Assert-FrameworkDependentExecutable (Join-Path $healthMailerInstallerPublish 'HealthMailerInstaller.exe') 'HealthMailer installer'
+        Assert-FrameworkDependentExecutable (Join-Path $suiteInstallerPublish 'PrintRxerSuiteInstaller.exe') 'printRxer suite installer'
     }
 
     $suiteRoot = Join-Path $stagingRoot ("printRxerSuite-" + $safeVersion)
@@ -397,8 +405,13 @@ try {
         'Install-PrintRxerDriver.ps1',
         'Install-PrintRxerQueue.ps1',
         'Uninstall-PrintRxerCapturePrinter.ps1',
+        'PrintRxerSigningCertificates.ps1',
+        'Install-HealthMailerTask.ps1',
+        'Uninstall-HealthMailer.ps1',
+        'Uninstall-printRxer.ps1',
         'Test-PrintRxerSuiteHealth.ps1',
-        'New-PrintRxerSupportBundle.ps1'
+        'New-PrintRxerSupportBundle.ps1',
+        'New-PrintRxerSbom.ps1'
     )) {
         Copy-RequiredFile (Join-Path '.\tools' $tool) (Join-Path $suiteRoot ('payload\tools\' + $tool))
     }
@@ -435,7 +448,7 @@ Enterprise deployment examples:
 
   HealthMailer sending machine:
     Run as the intended Outlook/Healthmail sender user. Do not assume a system-context install will work with Outlook COM.
-  payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true
+  payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --live-sending-approved true
   payload\setup\HealthMailerSetup.exe --validate
 
   Same-machine pilot:
@@ -446,7 +459,7 @@ Enterprise deployment examples:
   payload\setup\HealthMailerSetup.exe --uninstall --quiet
 
 IT owns deployment tooling. Target machines do not need the SDK, WDK, Visual Studio, or C++ build tools.
-The supplied EXEs are self-contained for Windows x64. Target machines should not need a separate .NET Desktop Runtime installation.
+The supplied EXEs are framework-dependent Windows x64 applications targeting .NET 10 (LTS). Target machines must have the .NET 10 Desktop Runtime installed so that runtime security updates can be applied independently of this suite.
 
 Safety notes:
   printRxer creates validated handoff packages and does not send mail.
@@ -465,7 +478,8 @@ Safety notes:
         'Install-PrintRxerPortMonitor.ps1',
         'Install-PrintRxerDriver.ps1',
         'Install-PrintRxerQueue.ps1',
-        'Uninstall-PrintRxerCapturePrinter.ps1'
+        'Uninstall-PrintRxerCapturePrinter.ps1',
+        'PrintRxerSigningCertificates.ps1'
     )) {
         Copy-RequiredFile (Join-Path '.\tools' $tool) (Join-Path $printRxerRoot ('payload\tools\' + $tool))
     }
@@ -526,7 +540,7 @@ Install from this folder:
   HealthMailerSetup.exe
 
 Quiet install:
-  HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true
+  HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --live-sending-approved true
 
 Validate:
   HealthMailerSetup.exe --validate

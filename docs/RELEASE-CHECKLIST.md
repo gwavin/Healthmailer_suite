@@ -5,7 +5,7 @@
 - [ ] `dotnet build .\PrintRxerSuite.slnx`
 - [ ] `dotnet run --project .\tests\HealthMailer.Tests\HealthMailer.ContractTests.csproj`
 - [ ] `dotnet run --project .\apps\PrintRxerV3\tests\PrintRxerV3.ContractTests.csproj`
-- [ ] `powershell -ExecutionPolicy Bypass -File .\tools\New-PrintRxerSuiteReleaseBundle.ps1 -Version <version>`
+- [ ] `& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\New-PrintRxerSuiteReleaseBundle.ps1 -Version <version>`
 - [ ] Confirm `dist\printRxerSuite-<version>.zip` exists.
 - [ ] Extract `dist\printRxerSuite-<version>.zip` to a temporary folder.
 - [ ] Run `PrintRxerSuiteInstaller.exe --smoke-test` from the extracted folder using `Start-Process -Wait -PassThru`.
@@ -117,3 +117,7 @@
 - [ ] Handoff contract matches code/tests.
 - [ ] Security notes include known limits.
 
+
+- [ ] Sign the published EXEs, DLLs, PowerShell scripts, and the driver catalog with the approved certificate (`tools\Sign-PrintRxer.ps1` or `-SignCertThumbprint` on the bundle script), then regenerate `SHA256SUMS.txt`.
+- [ ] Generate a CycloneDX SBOM with `tools\New-PrintRxerSbom.ps1` and include it in the release notes or bundle.
+- [ ] Confirm target machines will have the .NET 10 Desktop Runtime before installing framework-dependent EXEs.

@@ -29,29 +29,30 @@ The remaining Markdown files are internal/support/engineering references. They a
 
 ## Release Model
 
-Generated release EXEs are self-contained Windows x64 executables. Target install machines should not need:
+Generated release EXEs are framework-dependent Windows x64 applications targeting .NET 10 (current LTS). This is a deliberate choice so the shared .NET Desktop Runtime can be patched through Windows Update or IT's standard runtime deployment, instead of baking an unpatchable runtime into each EXE.
 
-- .NET SDK
-- WDK
-- Visual Studio
-- C++ build tools
-- separate .NET Desktop Runtime installation
+Target install machines need:
 
-A development/build machine still needs the .NET SDK.
+- the .NET 10 Desktop Runtime (not the SDK)
+- 64-bit Windows
+
+They should not need the .NET SDK, WDK, Visual Studio, or C++ build tools.
+
+A development/build machine needs the .NET 10 SDK.
 
 Create a release bundle from the project root:
 
 ```powershell
 dotnet run --project .\tests\HealthMailer.Tests\HealthMailer.ContractTests.csproj
 dotnet run --project .\apps\PrintRxerV3\tests\PrintRxerV3.ContractTests.csproj
-powershell -ExecutionPolicy Bypass -File .\tools\New-PrintRxerSuiteReleaseBundle.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\New-PrintRxerSuiteReleaseBundle.ps1
 ```
 
 The generated ZIPs are written under `dist\`. For normal installation, use `printRxerSuite-<version>.zip`, extract it, and run `PrintRxerSuiteInstaller.exe`.
 
 `Validate installation` shows live progress and check details in the suite window (including scheduled tasks, printer capture queue readiness, HealthMailer live-send vs dry-run mode, classic Outlook COM registration, system free disk space, and port monitor ACLs), followed by a completion message. It checks local suite health; it does not send email or repair the installation. A stalled check stops after two minutes. Results remain in the window and can be copied in one click (`Copy output`) or exported to a timestamped diagnostic report (`Save report...`).
 
-See [Signing HealthMailer releases](docs/CODE-SIGNING.md) for the IT signing arrangement and `-SignCertThumbprint` Authenticode signing stage in `New-PrintRxerSuiteReleaseBundle.ps1`.
+See [Signing HealthMailer releases](docs/CODE-SIGNING.md) and `tools\Sign-PrintRxer.ps1` for the IT signing arrangement and `-SignCertThumbprint` Authenticode signing stage in `New-PrintRxerSuiteReleaseBundle.ps1`. After publishing, generate a CycloneDX SBOM with `tools\New-PrintRxerSbom.ps1`. This suite is licensed under the MIT License; see [LICENSE](LICENSE). Security, data flow, share permissions, and installer changes are documented in [SECURITY.md](SECURITY.md) and [HANDOFF-FOLDER-SETUP.md](docs/HANDOFF-FOLDER-SETUP.md).
 
 Normal IT handoff starts with `PrintRxerSuiteInstaller.exe --smoke-test` from the extracted bundle folder. It validates the bundle layout without installing anything and writes `PrintRxerSuiteInstaller.smoke-test.log` beside the suite installer where possible. The full deterministic deployment flow is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -63,7 +64,7 @@ Run commands from the extracted suite ZIP root when IT deployment tooling requir
 .\payload\setup\printRxerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming"
 .\payload\setup\printRxerSetup.exe --validate
 
-.\payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --sent-prescription-retention-days 14
+.\payload\setup\HealthMailerSetup.exe --quiet --handoff-root "\\server\HealthMailerDrop$\incoming" --send-mail true --live-sending-approved true --sent-prescription-retention-days 14
 .\payload\setup\HealthMailerSetup.exe --validate
 ```
 
@@ -91,6 +92,6 @@ Clean lab reset is explicit:
 - printRxer is installed once per machine. Its watcher scheduled task is registered for all interactive Windows users so shared workstations start a user-scoped watcher when each user logs on.
 - HealthMailer must be installed and run as the intended Outlook/Healthmail sender Windows user; Outlook COM automation depends on that signed-in user profile.
 
-## Licensing Status
+## License
 
-This project is currently maintained as a development/prototype repository. No public open-source licence has yet been applied. Do not redistribute or reuse without explicit permission from the repository owner.
+This project is licensed under the MIT License. Copyright (c) 2026 Gavin Horan. See [LICENSE](LICENSE).

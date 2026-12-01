@@ -26,6 +26,7 @@ The design goal is:
 - preserve an XPS-compatible render path for the managed agent
 - install under queue name `printRxer`
 - use driver name `PrintRxer XPS Driver`
+- depend on the inbox Microsoft XPS core driver for `mxdwdrv.dll` and `PrintConfig.dll` rather than redistributing those Windows files
 
 ## Safety-Relevant Notes
 
@@ -37,7 +38,7 @@ The design goal is:
 
 Use [tools/Build-PrintRxerDriverPackage.ps1](../../tools/Build-PrintRxerDriverPackage.ps1) to stage the driver package.
 
-Use [tools/Install-PrintRxerDriver.ps1](../../tools/Install-PrintRxerDriver.ps1) to test-sign, stage, and install it locally.
+Use [tools/Install-PrintRxerDriver.ps1](../../tools/Install-PrintRxerDriver.ps1) to install a prebuilt, already-trusted catalog, or to sign a newly staged catalog with an IT-provided certificate thumbprint. The default install path does not import a test certificate into Trusted Root or Trusted Publishers.
 
 ## Current Release Status
 

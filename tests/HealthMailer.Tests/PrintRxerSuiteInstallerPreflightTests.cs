@@ -1,3 +1,5 @@
+using PrintRxer.Shared;
+using System.Security.Cryptography;
 ﻿using PrintRxerSuiteInstaller;
 
 namespace HealthMailer.Tests;
@@ -122,6 +124,54 @@ public sealed class PrintRxerSuiteInstallerPreflightTests
         Assert.Contains("payload\", \"publish\", \"printRxer", printRxerPaths);
         Assert.Contains("ResolveBundleRoot()", healthMailerPaths);
         Assert.Contains("payload\", \"publish\", \"HealthMailer", healthMailerPaths);
+    }
+
+    [Test]
+    public void Manifest_verification_accepts_matching_hashes_and_rejects_tampering()
+    {
+        string root = CreateMinimalBundle();
+        WriteValidManifest(root);
+        ReleaseManifest.Verify(root, ReleaseManifest.EnumeratePayloadFiles(root));
+
+        File.WriteAllText(Path.Combine(root, "payload", "publish", "printRxer", "printRxer.exe"), "tampered");
+        InvalidDataException ex = Assert.Throws<InvalidDataException>(() =>
+            ReleaseManifest.Verify(root, ReleaseManifest.EnumeratePayloadFiles(root)));
+        Assert.Contains("SHA256 mismatch", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Test]
+    public void Manifest_verification_fails_closed_when_the_manifest_is_missing()
+    {
+        string root = CreateMinimalBundle();
+        File.Delete(Path.Combine(root, "SHA256SUMS.txt"));
+        Assert.Throws<FileNotFoundException>(() => ReleaseManifest.Verify(root));
+    }
+
+    [Test]
+    public void Release_bundle_script_excludes_logs_from_SHA256SUMS()
+    {
+        string script = File.ReadAllText(Path.Combine(RepoRoot(), "tools", "New-PrintRxerSuiteReleaseBundle.ps1"));
+        Assert.Contains("($relative -like '*.log')", script, StringComparison.Ordinal);
+        Assert.Contains("bin/logs", script, StringComparison.Ordinal);
+        Assert.Contains("SHA256SUMS.txt", script, StringComparison.Ordinal);
+    }
+
+    private static void WriteValidManifest(string root)
+    {
+        List<string> lines = new();
+        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+        {
+            string relative = Path.GetRelativePath(root, file).Replace("\\", "/");
+            if (ReleaseManifest.IsExcludedFromManifest(relative))
+            {
+                continue;
+            }
+
+            string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
+            lines.Add(hash + "  " + relative);
+        }
+
+        File.WriteAllText(Path.Combine(root, "SHA256SUMS.txt"), string.Join("\n", lines) + "\n");
     }
 
     private static string CreateMinimalBundle()

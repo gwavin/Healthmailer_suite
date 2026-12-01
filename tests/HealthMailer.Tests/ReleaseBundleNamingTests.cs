@@ -21,9 +21,10 @@ public sealed class ReleaseBundleNamingTests
         Assert.Contains("payload\\setup\\HealthMailerSetup.exe", script, StringComparison.Ordinal);
         Assert.Contains("The suite installer is the intended front door for IT handoff", script, StringComparison.Ordinal);
         Assert.Contains("New-PrintRxerSupportBundle.ps1", script, StringComparison.Ordinal);
-        Assert.Contains("Assert-SelfContainedExecutable", script, StringComparison.Ordinal);
-        Assert.Contains("must not require a separate .NET Desktop Runtime install", script, StringComparison.Ordinal);
-        Assert.Contains("Target machines should not need a separate .NET Desktop Runtime installation", script, StringComparison.Ordinal);
+        Assert.Contains("Assert-FrameworkDependentExecutable", script, StringComparison.Ordinal);
+        Assert.Contains("--self-contained false", script, StringComparison.Ordinal);
+        Assert.Contains("require the .NET 10 Desktop Runtime", script, StringComparison.Ordinal);
+        Assert.Contains("Target machines must have the .NET 10 Desktop Runtime installed", script, StringComparison.Ordinal);
         Assert.Contains("printRxerSetup.exe", script, StringComparison.Ordinal);
         Assert.Contains("payload\\publish\\printRxer", script, StringComparison.Ordinal);
         Assert.Contains("PrintRxerSuite-Install-Guide.html", script, StringComparison.Ordinal);

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RollForward>Major</RollForward>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -11,5 +11,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\src\PrintRxerV3.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\src\shared\WindowsPowerShellHost.cs" Link="Shared\WindowsPowerShellHost.cs" />
   </ItemGroup>
 </Project>

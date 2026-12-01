@@ -135,8 +135,8 @@ public sealed class PrintRxerV3ConfigTests
 
         ProcessStartInfo start = new()
         {
-            FileName = "powershell.exe",
-            Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(repoRoot, "tools", "Install-printRxerTask.ps1") + "\" " +
+            FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe"),
+            Arguments = "-NoProfile -File \"" + Path.Combine(repoRoot, "tools", "Install-printRxerTask.ps1") + "\" " +
                 "-ExePath \"" + fakeExe + "\" " +
                 "-IncomingRoot \"" + Path.Combine(root, "incoming") + "\" " +
                 "-DataRoot \"" + Path.Combine(root, "data") + "\" " +

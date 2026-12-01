@@ -1,15 +1,17 @@
 using System.Diagnostics;
 using System.Text;
 
+using PrintRxer.Shared;
+
 namespace HealthMailerInstaller;
 
 internal static class ProcessRunner
 {
     public readonly record struct ProcessResult(int ExitCode, string Output);
 
-    public static string Run(string fileName, string arguments, bool requireSuccess = true)
+    public static string Run(string fileName, string arguments, bool requireSuccess = true, string? workingDirectory = null)
     {
-        ProcessResult result = RunForResult(fileName, arguments);
+        ProcessResult result = RunForResult(fileName, arguments, workingDirectory);
         if (requireSuccess && result.ExitCode != 0)
         {
             string detail = string.IsNullOrWhiteSpace(result.Output)
@@ -22,7 +24,7 @@ internal static class ProcessRunner
         return result.Output;
     }
 
-    public static ProcessResult RunForResult(string fileName, string arguments)
+    public static ProcessResult RunForResult(string fileName, string arguments, string? workingDirectory = null)
     {
         using Process process = new()
         {
@@ -34,7 +36,7 @@ internal static class ProcessRunner
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-                WorkingDirectory = InstallerPaths.BundleRoot
+                WorkingDirectory = workingDirectory ?? InstallerPaths.BundleRoot
             }
         };
 
@@ -52,7 +54,6 @@ internal static class ProcessRunner
 
     public static string PowerShell(string command, bool requireSuccess = true)
     {
-        string escaped = command.Replace("\"", "\\\"", StringComparison.Ordinal);
-        return Run("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + escaped + "\"", requireSuccess);
+        return Run(WindowsPowerShellHost.ExecutablePath, WindowsPowerShellHost.CommandArguments(command), requireSuccess, WindowsPowerShellHost.SafeWorkingDirectory);
     }
 }

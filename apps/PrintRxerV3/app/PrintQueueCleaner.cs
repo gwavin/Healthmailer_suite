@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using PrintRxer.Shared;
 
 namespace PrintRxerV3.App;
 
@@ -16,8 +17,9 @@ public static class PrintQueueCleaner
             "Remove-PrintJob -ErrorAction SilentlyContinue";
         using Process? process = Process.Start(new ProcessStartInfo
         {
-            FileName = "powershell.exe",
-            Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"" + command.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"",
+            FileName = WindowsPowerShellHost.ExecutablePath,
+            Arguments = WindowsPowerShellHost.CommandArguments(command),
+            WorkingDirectory = WindowsPowerShellHost.SafeWorkingDirectory,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardError = true,

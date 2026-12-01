@@ -4,9 +4,12 @@
 param(
     [switch]$CreateQueue = $true,
     [switch]$SetAsDefault,
-    [string]$CertificateSubject = 'CN=PrintRxer Driver Test',
     [string]$OptionsPath,
-    [switch]$UsePrebuiltPackage
+    [switch]$UsePrebuiltPackage,
+    [string]$ImportSigningCertificate,
+    [string]$SigningCertificateThumbprint,
+    [switch]$AllowTrustedRootImport,
+    [switch]$AllowTestCertificate
 )
 
 Set-StrictMode -Version Latest
@@ -89,8 +92,11 @@ function Import-RelaunchOptions {
 
     $script:CreateQueue = [bool]$options.CreateQueue
     $script:SetAsDefault = [bool]$options.SetAsDefault
-    $script:CertificateSubject = [string]$options.CertificateSubject
     $script:UsePrebuiltPackage = [bool]$options.UsePrebuiltPackage
+    $script:ImportSigningCertificate = [string]$options.ImportSigningCertificate
+    $script:SigningCertificateThumbprint = [string]$options.SigningCertificateThumbprint
+    $script:AllowTrustedRootImport = [bool]$options.AllowTrustedRootImport
+    $script:AllowTestCertificate = [bool]$options.AllowTestCertificate
 }
 
 function New-RelaunchOptionsFile {
@@ -109,11 +115,14 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
     $relaunchOptionsPath = New-RelaunchOptionsFile @{
         CreateQueue = [bool]$CreateQueue
         SetAsDefault = [bool]$SetAsDefault
-        CertificateSubject = $CertificateSubject
         UsePrebuiltPackage = [bool]$UsePrebuiltPackage
+        ImportSigningCertificate = $ImportSigningCertificate
+        SigningCertificateThumbprint = $SigningCertificateThumbprint
+        AllowTrustedRootImport = [bool]$AllowTrustedRootImport
+        AllowTestCertificate = [bool]$AllowTestCertificate
     }
 
-    $elevatedProcess = Start-Process -FilePath $powershellExe -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-OptionsPath', $relaunchOptionsPath) -PassThru -Wait
+    $elevatedProcess = Start-Process -FilePath $powershellExe -Verb RunAs -ArgumentList @('-NoProfile', '-File', $PSCommandPath, '-OptionsPath', $relaunchOptionsPath) -PassThru -Wait
     if ($null -eq $elevatedProcess) {
         throw 'Failed to launch elevated driver install process.'
     }
@@ -130,7 +139,7 @@ $queueScript = Join-Path $PSScriptRoot 'Install-PrintRxerQueue.ps1'
 $packageRoot = Join-Path $repoRoot 'assets\print-capture\driver-package\PrintRxer XPS Driver'
 $infPath = Join-Path $packageRoot 'PrintRxerXpsDrv.inf'
 $catalogPath = Join-Path $packageRoot 'printrxerxpsdrv.cat'
-$certificatePath = Join-Path $packageRoot 'PrintRxerDriverTest.cer'
+$certificateHelper = Join-Path $PSScriptRoot 'PrintRxerSigningCertificates.ps1'
 $driverName = 'PrintRxer XPS Driver'
 $environment = 'Windows x64'
 $UPDP_SILENT_UPLOAD = 0x00000001
@@ -167,14 +176,57 @@ function Get-FirstExistingToolPath {
     return $null
 }
 
+
+function Assert-DriverCatalogTrust {
+    param(
+        [Parameter(Mandatory = $true)][string]$CatalogPath
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($ImportSigningCertificate)) {
+        . $certificateHelper
+        $null = Import-PrintRxerSigningCertificate `
+            -CertificatePath $ImportSigningCertificate `
+            -ExpectedThumbprint $SigningCertificateThumbprint `
+            -AllowTrustedRootImport:$AllowTrustedRootImport `
+            -AllowTestCertificate:$AllowTestCertificate
+    }
+
+    $signature = Get-AuthenticodeSignature -LiteralPath $CatalogPath
+    if ($signature.Status -ne 'Valid') {
+        throw @"
+The PrintRxer XPS driver catalog is not trusted on this computer (status: $($signature.Status)).
+The installer no longer imports a test certificate into Trusted Root or Trusted Publishers.
+
+IT must either:
+  1. Deploy a hospital CA or Microsoft attestation trust with existing endpoint policy, then install the catalog signed by that publisher, or
+  2. Pass -ImportSigningCertificate <path> (Trusted Publisher only) with an IT-provided leaf certificate. Use -AllowTrustedRootImport only when IT has explicitly approved importing a PrintRxer-specific cert into the machine root store. Do not use this for a shared hospital root CA; deploy those with GPO or Intune instead.
+
+See docs/CODE-SIGNING.md.
+"@
+    }
+
+    $signerThumbprint = $signature.SignerCertificate.Thumbprint
+    if (-not [string]::IsNullOrWhiteSpace($SigningCertificateThumbprint)) {
+        $expected = ($SigningCertificateThumbprint -replace '\s+', '').ToUpperInvariant()
+        if ($signerThumbprint.ToUpperInvariant() -ne $expected) {
+            throw "The driver catalog is signed by thumbprint $signerThumbprint, which does not match the requested thumbprint $expected."
+        }
+    }
+
+    if ($signature.SignerCertificate.Subject -eq 'CN=PrintRxer Driver Test' -and -not $AllowTestCertificate) {
+        throw "The driver catalog is signed with the PrintRxer test certificate. Production installs must use a hospital CA or attestation-signed catalog. Lab use requires -AllowTestCertificate."
+    }
+
+    Write-Step "Driver catalog signature is valid. Signer: $($signature.SignerCertificate.Subject) ($signerThumbprint)."
+    return $signature
+}
+
 function Test-PrebuiltDriverPackageAvailable {
     return (
         (Test-Path -LiteralPath $infPath) -and
         (Test-Path -LiteralPath $catalogPath) -and
-        (Test-Path -LiteralPath $certificatePath) -and
         (Test-Path -LiteralPath (Join-Path $packageRoot 'amd64\PrintRxerXpsDrv.gpd')) -and
-        (Test-Path -LiteralPath (Join-Path $packageRoot 'amd64\PrintRxer-pipelineconfig.xml')) -and
-        (Test-Path -LiteralPath (Join-Path $packageRoot 'amd64\PrintConfig.dll'))
+        (Test-Path -LiteralPath (Join-Path $packageRoot 'amd64\PrintRxer-pipelineconfig.xml'))
     )
 }
 
@@ -217,26 +269,20 @@ try {
     }
 
     if ($UsePrebuiltPackage) {
-        Write-Step 'Using prebuilt signed driver package.'
+        Write-Step 'Using prebuilt driver package.'
         if (-not (Test-Path -LiteralPath $infPath)) {
             throw "Prebuilt driver INF not found: $infPath"
         }
         if (-not (Test-Path -LiteralPath $catalogPath)) {
             throw "Prebuilt driver catalog not found: $catalogPath"
         }
-        if (-not (Test-Path -LiteralPath $certificatePath)) {
-            throw "Prebuilt signing certificate not found: $certificatePath"
-        }
 
-        Import-Certificate -FilePath $certificatePath -CertStoreLocation 'Cert:\LocalMachine\Root' | Out-Null
-        Import-Certificate -FilePath $certificatePath -CertStoreLocation 'Cert:\LocalMachine\TrustedPublisher' | Out-Null
-
-        $signature = Get-AuthenticodeSignature -LiteralPath $catalogPath
-        if ($signature.Status -ne 'Valid') {
-            throw "The prebuilt catalog did not validate successfully. Status: $($signature.Status)"
-        }
+        $signature = Assert-DriverCatalogTrust -CatalogPath $catalogPath
     } else {
         Write-Step 'Building driver package scaffold and catalog.'
+        if (-not (Test-Path -LiteralPath $buildScript)) {
+            throw "Driver package build script was not found: $buildScript. Stage the package with tools/Build-PrintRxerDriverPackage.ps1 or install a prebuilt, IT-signed catalog with -UsePrebuiltPackage."
+        }
         & $buildScript -GenerateCatalog
 
         $signtool = Get-FirstExistingToolPath -Patterns @(
@@ -248,35 +294,25 @@ try {
             throw 'Could not locate signtool.exe in the Windows Kits bin directory.'
         }
 
-        Write-Step 'Preparing local test-signing certificate.'
-        $certificate = Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.Subject -eq $CertificateSubject } | Sort-Object NotAfter -Descending | Select-Object -First 1
-        if (-not $certificate) {
-            $certificate = New-SelfSignedCertificate `
-                -Type CodeSigningCert `
-                -Subject $CertificateSubject `
-                -FriendlyName 'PrintRxer Driver Test Certificate' `
-                -CertStoreLocation 'Cert:\LocalMachine\My' `
-                -KeyExportPolicy Exportable `
-                -KeyAlgorithm RSA `
-                -KeyLength 2048 `
-                -HashAlgorithm SHA256 `
-                -NotAfter (Get-Date).AddYears(5)
+        $normalizedThumbprint = ($SigningCertificateThumbprint -replace '\s+', '').ToUpperInvariant()
+        if ([string]::IsNullOrWhiteSpace($normalizedThumbprint)) {
+            throw "Building a driver catalog requires -SigningCertificateThumbprint for an IT-provided or lab code-signing certificate already present in LocalMachine\My or CurrentUser\My. The installer no longer creates or trusts a self-signed test certificate. For a local lab certificate only, see tools/New-PrintRxerDriverTestCertificate.ps1."
         }
 
-        Export-Certificate -Cert $certificate -FilePath $certificatePath -Force | Out-Null
-        Import-Certificate -FilePath $certificatePath -CertStoreLocation 'Cert:\LocalMachine\Root' | Out-Null
-        Import-Certificate -FilePath $certificatePath -CertStoreLocation 'Cert:\LocalMachine\TrustedPublisher' | Out-Null
+        $certificate = Get-ChildItem Cert:\LocalMachine\My, Cert:\CurrentUser\My -ErrorAction SilentlyContinue |
+            Where-Object { $_.Thumbprint -eq $normalizedThumbprint } |
+            Select-Object -First 1
+        if (-not $certificate) {
+            throw "Code-signing certificate with thumbprint $normalizedThumbprint was not found in LocalMachine\My or CurrentUser\My."
+        }
 
-        Write-Step 'Signing generated catalog.'
+        Write-Step "Signing generated catalog with '$($certificate.Subject)' ($normalizedThumbprint)."
         & $signtool sign /v /fd SHA256 /sha1 $certificate.Thumbprint /sm /s My $catalogPath
         if ($LASTEXITCODE -ne 0) {
             throw 'signtool failed while signing the PrintRxer driver catalog.'
         }
 
-        $signature = Get-AuthenticodeSignature -LiteralPath $catalogPath
-        if ($signature.Status -ne 'Valid') {
-            throw "The signed catalog did not validate successfully. Status: $($signature.Status)"
-        }
+        $signature = Assert-DriverCatalogTrust -CatalogPath $catalogPath
     }
 
     if (-not ('PrintRxerDriverApi' -as [type])) {
@@ -359,7 +395,6 @@ public static class PrintRxerDriverApi
     if ($CreateQueue) {
         Write-Step 'Creating or updating printRxer queue.'
         $arguments = @(
-            '-ExecutionPolicy', 'Bypass',
             '-File', $queueScript
         )
         if ($SetAsDefault) {
@@ -375,7 +410,7 @@ public static class PrintRxerDriverApi
     Write-Host "Installed printer driver $driverName"
     Assert-HardenedPortMonitorFileAcl -Path $portMonitorDllPath
     Write-Host "Catalog: $catalogPath"
-    Write-Host "Certificate: $certificatePath"
+    Write-Host "Catalog signer: $($signature.SignerCertificate.Subject) ($($signature.SignerCertificate.Thumbprint))"
     Write-Host "Log: $logPath"
 } finally {
     Stop-Transcript | Out-Null

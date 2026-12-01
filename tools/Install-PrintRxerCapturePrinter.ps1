@@ -66,7 +66,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     }
 
     Write-Step "Requesting administrator approval for printer installation."
-    $elevatedProcess = Start-Process -FilePath $powershellExe -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-OptionsPath', $relaunchOptionsPath) -PassThru -Wait
+    $elevatedProcess = Start-Process -FilePath $powershellExe -Verb RunAs -ArgumentList @('-NoProfile', '-File', $PSCommandPath, '-OptionsPath', $relaunchOptionsPath) -PassThru -Wait
     if ($null -eq $elevatedProcess) {
         throw 'Failed to launch elevated capture-printer install process.'
     }
@@ -78,24 +78,24 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     exit 0
 }
 
-$portArgs = @('-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'Install-PrintRxerPortMonitor.ps1'), '-SkipBuild')
+$portArgs = @('-File', (Join-Path $PSScriptRoot 'Install-PrintRxerPortMonitor.ps1'), '-SkipBuild')
 if (-not [string]::IsNullOrWhiteSpace($RuntimeUser)) {
     $portArgs += @('-RuntimeUser', $RuntimeUser)
 }
 
 Write-Step "Installing native port monitor."
-& powershell @portArgs
+& $powershellExe @portArgs
 if ($LASTEXITCODE -ne 0) {
     throw "Port monitor install failed with exit code $LASTEXITCODE."
 }
 
-$driverArgs = @('-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'Install-PrintRxerDriver.ps1'), '-UsePrebuiltPackage')
+$driverArgs = @('-File', (Join-Path $PSScriptRoot 'Install-PrintRxerDriver.ps1'), '-UsePrebuiltPackage')
 if ($SetAsDefault) {
     $driverArgs += '-SetAsDefault'
 }
 
 Write-Step "Installing printer driver and queue."
-& powershell @driverArgs
+& $powershellExe @driverArgs
 if ($LASTEXITCODE -ne 0) {
     throw "Driver/queue install failed with exit code $LASTEXITCODE."
 }

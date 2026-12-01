@@ -1,18 +1,19 @@
-﻿
+
 namespace PrintRxerV3.Tests;
 
 public sealed class InstallerRecipientSourceTests
 {
     [Test]
-    public void Installer_seeds_derived_central_recipients_without_overwriting_existing_file()
+    public void Installer_does_not_seed_the_shared_recipient_list()
     {
         string source = ReadRepositoryFile("installers", "PrintRxerV3Installer", "PrintRxerInstaller.cs");
 
         Assert.Contains("Path.Combine(handoffRoot, \"recipients\")", source, StringComparison.Ordinal);
         Assert.Contains("Path.Combine(centralFolder, \"recipients.csv\")", source, StringComparison.Ordinal);
-        Assert.Contains("if (!File.Exists(centralFile))", source, StringComparison.Ordinal);
-        Assert.Contains("RecipientCentralAlreadyExists", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("File.Copy(bundled, centralFile, overwrite: true)", source, StringComparison.Ordinal);
+        Assert.Contains("RecipientCentralNotPresent", source, StringComparison.Ordinal);
+        Assert.Contains("does not seed the shared recipient list", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("RecipientCentralSeededFromBundled", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("File.Copy(bundled, centralFile", source, StringComparison.Ordinal);
     }
 
     [Test]
@@ -27,7 +28,18 @@ public sealed class InstallerRecipientSourceTests
         Assert.Contains("HardenFile(Path.Combine(recipientRoot, \"recipients.cache.csv\"), FileSystemRights.Modify)", source, StringComparison.Ordinal);
     }
 
-    private static string ReadRepositoryFile(params string[] relativeParts)
+    [Test]
+    public void Bundled_recipients_template_has_no_live_addresses()
+    {
+        string repoRoot = FindRepoRoot();
+        string csv = File.ReadAllText(Path.Combine(repoRoot, "assets", "recipients", "recipients.csv"));
+        Assert.DoesNotContain("gavin.horan", csv, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("@hse.ie", csv, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("recipientId,displayName,email,active", csv, StringComparison.Ordinal);
+        Assert.Equal(1, csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+
+    private static string FindRepoRoot()
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "PrintRxerSuite.slnx")))
@@ -36,6 +48,11 @@ public sealed class InstallerRecipientSourceTests
         }
 
         Assert.NotNull(directory);
-        return File.ReadAllText(Path.Combine(new[] { directory!.FullName }.Concat(relativeParts).ToArray()));
+        return directory!.FullName;
+    }
+
+    private static string ReadRepositoryFile(params string[] relativeParts)
+    {
+        return File.ReadAllText(Path.Combine(new[] { FindRepoRoot() }.Concat(relativeParts).ToArray()));
     }
 }

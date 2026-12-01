@@ -13,13 +13,13 @@ C:\ProgramData\printRxer\deferred
 ## Plan Only
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-printRxer.ps1 -PlanOnly
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-printRxer.ps1 -PlanOnly
 ```
 
 ## Standard Uninstall
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-printRxer.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-printRxer.ps1
 ```
 
 This removes the `printRxer` scheduled task and stops running `printRxer.exe` processes.
@@ -27,7 +27,7 @@ This removes the `printRxer` scheduled task and stops running `printRxer.exe` pr
 ## Remove Published Runtime
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-printRxer.ps1 `
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-printRxer.ps1 `
   -PublishedRuntime 'C:\Program Files\printRxer'
 ```
 
@@ -36,12 +36,12 @@ powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-printRxer.ps1 `
 Only use after confirming local handoff/capture data is no longer required:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Uninstall-printRxer.ps1 -RemoveData
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Uninstall-printRxer.ps1 -RemoveData
 ```
 
 ## Post-Uninstall Check
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Test-printRxerUninstallState.ps1
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\tools\Test-printRxerUninstallState.ps1
 ```
 
