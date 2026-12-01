@@ -397,6 +397,7 @@ try {
         'Install-PrintRxerDriver.ps1',
         'Install-PrintRxerQueue.ps1',
         'Uninstall-PrintRxerCapturePrinter.ps1',
+        'PrintRxerSigningCertificates.ps1',
         'Test-PrintRxerSuiteHealth.ps1',
         'New-PrintRxerSupportBundle.ps1'
     )) {
@@ -465,7 +466,8 @@ Safety notes:
         'Install-PrintRxerPortMonitor.ps1',
         'Install-PrintRxerDriver.ps1',
         'Install-PrintRxerQueue.ps1',
-        'Uninstall-PrintRxerCapturePrinter.ps1'
+        'Uninstall-PrintRxerCapturePrinter.ps1',
+        'PrintRxerSigningCertificates.ps1'
     )) {
         Copy-RequiredFile (Join-Path '.\tools' $tool) (Join-Path $printRxerRoot ('payload\tools\' + $tool))
     }

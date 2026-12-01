@@ -27,6 +27,10 @@ internal static class PrintRxerUninstaller
         TryStep(() => RemoveCapturePrinter(log), "Printer cleanup", log);
         log("Printer cleanup step finished.");
 
+        log("Removing installer-imported PrintRxer signing certificates.");
+        TryStep(() => RemoveImportedSigningCertificates(log), "Signing certificate cleanup", log);
+        log("Signing certificate cleanup step finished.");
+
         if (removeData)
         {
             log("Removing ProgramData lab-reset data.");
@@ -108,6 +112,27 @@ if (Get-PrinterDriver -Name 'PrintRxer XPS Driver' -ErrorAction SilentlyContinue
 if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Print\Monitors\PrintRxer Port Monitor') { 'true'; exit }
 ";
         return ProcessRunner.PowerShell(command, requireSuccess: false).Contains("true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void RemoveImportedSigningCertificates(Action<string> log)
+    {
+        string helper = Path.Combine(InstallerPaths.PayloadToolsRoot, "PrintRxerSigningCertificates.ps1");
+        if (!File.Exists(helper))
+        {
+            helper = Path.Combine(InstallerPaths.BundleRoot, "tools", "PrintRxerSigningCertificates.ps1");
+        }
+
+        if (!File.Exists(helper))
+        {
+            log("Signing-certificate helper was not found; leftover certificates may need to be removed by IT.");
+            return;
+        }
+
+        string output = ProcessRunner.PowerShellFile(helper, "-UninstallImportedCertificates", requireSuccess: false);
+        if (!string.IsNullOrWhiteSpace(output))
+        {
+            log(output);
+        }
     }
 
     private static void DeleteDirectoryBestEffort(string path, Action<string> log)

@@ -21,6 +21,7 @@ if ($PlanOnly) {
     Write-Step "Would remove printrx: port: $([bool]$port)"
     Write-Step "Would remove PrintRxer XPS Driver: $([bool]$driver)"
     Write-Step "Would remove PrintRxer Port Monitor registry/DLL if present."
+    Write-Step "Would remove installer-imported PrintRxer signing certificates and any leftover 'CN=PrintRxer Driver Test' certificates."
     return
 }
 
@@ -104,6 +105,16 @@ try {
         } catch {
             Write-Step "Could not restart the Print Spooler service: $($_.Exception.Message)"
         }
+    }
+}
+
+$certificateHelper = Join-Path $PSScriptRoot 'PrintRxerSigningCertificates.ps1'
+if (Test-Path -LiteralPath $certificateHelper) {
+    try {
+        Write-Step "Removing installer-imported signing certificates and leftover PrintRxer test certificates."
+        & $certificateHelper -UninstallImportedCertificates
+    } catch {
+        Write-Step "Could not remove PrintRxer signing certificates automatically: $($_.Exception.Message)"
     }
 }
 
