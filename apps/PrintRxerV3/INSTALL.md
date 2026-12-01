@@ -54,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\Install-printRxerTask.ps1 `
 
 The watcher script writes `printRxer.settings.json`, creates local data folders, and registers a task named `printRxer`. The capture printer script installs the `PrintRxer Port Monitor`, `printrx:` port, `PrintRxer XPS Driver`, and the visible `printRxer` printer queue. It requires Administrator/UAC approval because it changes Windows spooler components.
 
-The installer seeds the bundled fallback recipient CSV and picker image from the release assets. If the selected handoff folder is writable, it may also seed `<HandoffRoot>\recipients\recipients.csv` when that file is missing.
+The installer copies a header-only recipient template to the local bundled fallback path and copies the picker image from the release assets. It does not create or overwrite `<HandoffRoot>\recipients\recipients.csv`; IT must place an approved list there. See `assets/recipients/recipients.example.csv` and `docs/RECIPIENTS.md`.
 
 Check the printer state:
 

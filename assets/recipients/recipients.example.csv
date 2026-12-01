@@ -1,0 +1,4 @@
+recipientId,displayName,email,active,organisation,site,department,service,sortOrder,notes
+sample-jane,Dr Jane Sample,jane.sample@example.invalid,true,Example Practice,Dublin,General Practice,Clinical Documents,10,Example only — not a real recipient
+sample-john,Dr John Sample,john.sample@example.invalid,true,Example Practice,Cork,General Practice,Clinical Documents,20,Example only — not a real recipient
+sample-review,Dr Alex Review,alex.review@example.invalid,true,Example Review Service,Galway,Medicines Review,Clinical Documents,30,Example only — not a real recipient

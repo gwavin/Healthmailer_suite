@@ -108,13 +108,6 @@ internal static class PrintRxerInstaller
             return;
         }
 
-        string bundled = Path.Combine(InstallerPaths.ProgramDataRoot, "data", "recipients", "bundled-recipients.csv");
-        if (!File.Exists(bundled))
-        {
-            log("RecipientCentralSeedSkipped: bundled fallback recipient file was not installed.");
-            return;
-        }
-
         string centralFolder = Path.Combine(handoffRoot, "recipients");
         string centralFile = Path.Combine(centralFolder, "recipients.csv");
         string cacheDestination = Path.Combine(InstallerPaths.ProgramDataRoot, "data", "recipients", "recipients.cache.csv");
@@ -126,20 +119,17 @@ internal static class PrintRxerInstaller
 
             if (!File.Exists(centralFile))
             {
-                File.Copy(bundled, centralFile);
-                log("RecipientCentralSeededFromBundled: " + centralFile);
-            }
-            else
-            {
-                log("RecipientCentralAlreadyExists: " + centralFile);
+                log("RecipientCentralNotPresent: " + centralFile + ". The installer does not seed the shared recipient list. IT must place an approved recipients.csv on the handoff share. See assets/recipients/recipients.example.csv and docs/RECIPIENTS.md.");
+                return;
             }
 
+            log("RecipientCentralAlreadyExists: " + centralFile);
             _ = RecipientCsvValidator.LoadValidated(centralFile);
             File.Copy(centralFile, cacheDestination, overwrite: true);
             HardenFile(cacheDestination, FileSystemRights.Modify);
             log("RecipientCacheUpdated: " + cacheDestination);
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or InvalidDataException or SystemException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException || ex is InvalidDataException || ex is SystemException)
         {
             log("RecipientCentralFolderCreateFailed: " + ex.Message);
         }
