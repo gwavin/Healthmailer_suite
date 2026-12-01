@@ -36,7 +36,7 @@ if (-not $DoNotStopRunningWatcher) {
 dotnet publish .\apps\PrintRxerV3\app\PrintRxerV3.App.csproj `
     -c Release `
     -r win-x64 `
-    --self-contained true `
+    --self-contained false `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
     -o $Output

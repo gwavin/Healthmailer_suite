@@ -29,15 +29,16 @@ The remaining Markdown files are internal/support/engineering references. They a
 
 ## Release Model
 
-Generated release EXEs are self-contained Windows x64 executables. Target install machines should not need:
+Generated release EXEs are framework-dependent Windows x64 applications targeting .NET 10 (current LTS). This is a deliberate choice so the shared .NET Desktop Runtime can be patched through Windows Update or IT's standard runtime deployment, instead of baking an unpatchable runtime into each EXE.
 
-- .NET SDK
-- WDK
-- Visual Studio
-- C++ build tools
-- separate .NET Desktop Runtime installation
+Target install machines need:
 
-A development/build machine still needs the .NET SDK.
+- the .NET 10 Desktop Runtime (not the SDK)
+- 64-bit Windows
+
+They should not need the .NET SDK, WDK, Visual Studio, or C++ build tools.
+
+A development/build machine needs the .NET 10 SDK.
 
 Create a release bundle from the project root:
 
