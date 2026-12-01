@@ -8,6 +8,10 @@ internal static class SuitePaths
     public const string PrintRxerLogsRoot = @"C:\ProgramData\printRxer\logs";
     public const string HealthMailerLogsRoot = @"C:\ProgramData\HealthMailer\logs";
     public const string PrintRxerInstallerLogPath = @"C:\ProgramData\printRxer\logs\printRxerInstaller.log";
+    public const string PrintRxerInstalledExePath = @"C:\Program Files\printRxer\printRxer.exe";
+    public const string HealthMailerInstalledExePath = @"C:\ProgramData\HealthMailer\app\HealthMailer.exe";
+    public const string HealthMailerConfigPath = @"C:\ProgramData\HealthMailer\healthmailer.settings.json";
+    public const string PrintRxerConfigPath = @"C:\ProgramData\printRxer\config\printRxer.settings.json";
 
     public static string BundleRoot => AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
     public static string PayloadRoot => Path.Combine(BundleRoot, "payload");

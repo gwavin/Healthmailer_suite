@@ -193,7 +193,7 @@ public sealed class PackageProcessor
     {
         lockStream.Position = 0;
         byte[] buffer = new byte[lockStream.Length];
-        _ = lockStream.Read(buffer);
+        lockStream.ReadExactly(buffer);
         string content = System.Text.Encoding.UTF8.GetString(buffer).Trim();
         lockStream.Position = 0;
         if (!int.TryParse(content, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int processId))

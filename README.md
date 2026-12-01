@@ -23,7 +23,7 @@ The remaining Markdown files are internal/support/engineering references. They a
 - `apps/PrintRxerV3`: printRxer source path retained for compatibility; final user-facing product name is `printRxer`.
 - `apps/HealthMailer`: handoff watcher, validation, Outlook/Healthmail send, and evidence archival.
 - `native` and `assets/print-capture`: local Windows printer-capture layer.
-- `installers/PrintRxerSuiteInstaller`: GUI-first suite launcher for install, validation, support bundle, logs, and advanced repair/uninstall.
+- `installers/PrintRxerSuiteInstaller`: GUI-first suite launcher with live workstation posture badges, streaming validation, report export, support bundle creation, logs, and advanced repair/uninstall.
 - `assets/recipients`: bundled recipient fallback data.
 - `tests`: HealthMailer and printRxer contract/regression tests.
 
@@ -48,6 +48,10 @@ powershell -ExecutionPolicy Bypass -File .\tools\New-PrintRxerSuiteReleaseBundle
 ```
 
 The generated ZIPs are written under `dist\`. For normal installation, use `printRxerSuite-<version>.zip`, extract it, and run `PrintRxerSuiteInstaller.exe`.
+
+`Validate installation` shows live progress and check details in the suite window (including scheduled tasks, printer capture queue readiness, HealthMailer live-send vs dry-run mode, classic Outlook COM registration, system free disk space, and port monitor ACLs), followed by a completion message. It checks local suite health; it does not send email or repair the installation. A stalled check stops after two minutes. Results remain in the window and can be copied in one click (`Copy output`) or exported to a timestamped diagnostic report (`Save report...`).
+
+See [Signing HealthMailer releases](docs/CODE-SIGNING.md) for the IT signing arrangement and `-SignCertThumbprint` Authenticode signing stage in `New-PrintRxerSuiteReleaseBundle.ps1`.
 
 Normal IT handoff starts with `PrintRxerSuiteInstaller.exe --smoke-test` from the extracted bundle folder. It validates the bundle layout without installing anything and writes `PrintRxerSuiteInstaller.smoke-test.log` beside the suite installer where possible. The full deterministic deployment flow is in [DEPLOYMENT.md](DEPLOYMENT.md).
 

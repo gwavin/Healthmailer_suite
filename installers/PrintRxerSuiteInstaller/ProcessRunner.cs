@@ -19,7 +19,8 @@ internal static class ProcessRunner
         return result.Output;
     }
 
-    public static ProcessResult RunForResult(string fileName, string arguments = "", bool elevate = false, Action? whileWaiting = null)
+    public static ProcessResult RunForResult(string fileName, string arguments = "", bool elevate = false, Action? whileWaiting = null,
+        IProgress<string>? progress = null, TimeSpan? timeout = null)
     {
         bool shouldElevate = elevate && !IsAdministrator();
         using Process process = new()
@@ -38,10 +39,20 @@ internal static class ProcessRunner
         };
 
         StringBuilder output = new();
+        object outputLock = new();
+        void CaptureLine(string? line)
+        {
+            if (line is null) return;
+            lock (outputLock)
+            {
+                output.AppendLine(line);
+                progress?.Report(line);
+            }
+        }
         if (!shouldElevate)
         {
-            process.OutputDataReceived += (_, e) => { if (e.Data is not null) output.AppendLine(e.Data); };
-            process.ErrorDataReceived += (_, e) => { if (e.Data is not null) output.AppendLine(e.Data); };
+            process.OutputDataReceived += (_, e) => CaptureLine(e.Data);
+            process.ErrorDataReceived += (_, e) => CaptureLine(e.Data);
         }
 
         try
@@ -62,11 +73,20 @@ internal static class ProcessRunner
             process.BeginErrorReadLine();
         }
 
+        Stopwatch elapsed = Stopwatch.StartNew();
         while (!process.WaitForExit(100))
         {
+            if (timeout is { } limit && elapsed.Elapsed >= limit)
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit();
+                throw new TimeoutException("Validation stopped after " + limit.TotalSeconds + " seconds. Checks are incomplete. Review the last reported step and check shared-folder connectivity before retrying.");
+            }
             whileWaiting?.Invoke();
         }
 
+        // Drain asynchronous stdout/stderr events before reading the final result.
+        process.WaitForExit();
         string text = output.ToString().Trim();
         return new ProcessResult(process.ExitCode, text);
     }

@@ -23,6 +23,9 @@
 - [ ] Download/extract the suite ZIP rather than building from source on the target machine.
 - [ ] Open `PrintRxerSuiteInstaller.exe`.
 - [ ] `Validate installation` runs before install and reports expected missing/not-installed items without crashing.
+- [ ] Validation displays an activity indicator and incremental check output, keeps the window responsive, and shows a completion summary. Warnings, critical issues, empty output and failures must not be presented as confirmed success.
+- [ ] A stalled validation stops after two minutes with an incomplete-check message. Retry after checking the last reported step and shared-folder connectivity.
+- [ ] Suite buttons keep the same labels and dimensions when disabled/enabled; inspect the minimum window size and Windows display scaling.
 - [ ] `HealthMailerSetup.exe --validate` invokes installed HealthMailer runtime validation and reports runtime failures as validation exit code `7`.
 - [ ] Live-send validation fails when Outlook COM is unavailable or live sending is not installer-approved.
 - [ ] `C:\ProgramData\HealthMailer\app` ACL does not grant ordinary users write, modify, delete, permission-change, ownership-change, or full-control rights.

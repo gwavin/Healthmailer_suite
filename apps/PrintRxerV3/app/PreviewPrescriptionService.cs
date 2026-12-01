@@ -66,7 +66,7 @@ public static class PreviewPrescriptionService
             throw new FileNotFoundException("Captured document payload was not available for preview.", context.PayloadPath);
         }
 
-        return XpsPdfRenderer.RenderToJpegPages(context.PayloadPath);
+        return XpsPdfRenderer.RenderToJpegPages(context.PayloadPath, dpi: 180, jpegQuality: 90);
     }
 
     private static void TryDeleteDirectory(string directory)

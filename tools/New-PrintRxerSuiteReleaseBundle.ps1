@@ -4,7 +4,9 @@ param(
     [switch]$SkipTests,
     [switch]$SkipPublish,
     [switch]$SkipSmokeTest,
-    [switch]$CleanOutputRoot
+    [switch]$CleanOutputRoot,
+    [string]$SignCertThumbprint = "",
+    [string]$TimestampServer = "http://timestamp.digicert.com"
 )
 
 $ErrorActionPreference = 'Stop'
@@ -121,7 +123,8 @@ function Write-BuildMetadata {
         [string]$BuildTimeUtc,
         [string]$GitCommit,
         [string]$GitRef,
-        [string]$DirtyState
+        [string]$DirtyState,
+        [string]$SigningState = "unsigned"
     )
 
     Write-Text (Join-Path $Folder 'BUILD-METADATA.txt') @"
@@ -130,7 +133,54 @@ BuildTimeUtc: $BuildTimeUtc
 GitCommit: $GitCommit
 GitRef: $GitRef
 DirtyState: $DirtyState
+SigningState: $SigningState
 "@
+}
+
+function Invoke-BundleCodeSigning {
+    param(
+        [string[]]$BundleRoots,
+        [string]$CertThumbprint,
+        [string]$TimestampUrl
+    )
+
+    $normalizedThumbprint = ($CertThumbprint -replace '\s+', '').ToUpperInvariant()
+    $cert = Get-ChildItem -Path Cert:\CurrentUser\My, Cert:\LocalMachine\My -ErrorAction SilentlyContinue |
+        Where-Object { $_.Thumbprint -eq $normalizedThumbprint } |
+        Select-Object -First 1
+
+    if ($null -eq $cert) {
+        throw "Code-signing certificate with thumbprint '$normalizedThumbprint' was not found in CurrentUser\My or LocalMachine\My."
+    }
+
+    Write-Step "Signing bundle binaries and PowerShell scripts with certificate '$($cert.Subject)' ($normalizedThumbprint)."
+    foreach ($root in $BundleRoots) {
+        $signTargets = Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object {
+            ($_.Extension -in @('.exe', '.dll', '.ps1')) -and
+            ($_.FullName -notlike '*\driver-package\*')
+        }
+
+        foreach ($target in $signTargets) {
+            $sigArgs = @{
+                FilePath      = $target.FullName
+                Certificate   = $cert
+                HashAlgorithm = 'SHA256'
+            }
+            if (-not [string]::IsNullOrWhiteSpace($TimestampUrl)) {
+                $sigArgs['TimestampServer'] = $TimestampUrl
+            }
+
+            $sigResult = Set-AuthenticodeSignature @sigArgs
+            if ($sigResult.Status -ne 'Valid' -and $sigResult.Status -ne 'UnknownError') {
+                $verify = Get-AuthenticodeSignature -LiteralPath $target.FullName
+                if ($null -eq $verify.SignerCertificate -or $verify.SignerCertificate.Thumbprint -ne $normalizedThumbprint) {
+                    throw "Authenticode signing failed for '$($target.FullName)' with status '$($sigResult.Status)' ($($sigResult.StatusMessage))."
+                }
+            }
+        }
+    }
+
+    return "signed ($($cert.Subject))"
 }
 
 function Write-LatestArtifacts {
@@ -403,7 +453,6 @@ Safety notes:
   HealthMailer sends through local Outlook/Healthmail on the sender machine.
   The support bundle excludes PDF payloads by default, but package metadata, result evidence, logs, recipient details, MRNs/patient hints, package IDs, hashes, and audit metadata may still contain PHI. Keep support bundles on HSE-controlled machines or approved HSE storage, restrict them to administrators and approved support/audit personnel, and do not email or transfer them outside approved HSE support/governance channels.
 "@
-    Write-BuildMetadata $suiteRoot $Version $buildTimeUtc $gitCommit $gitRef $dirtyState
 
     Write-Step "Creating printRxer-only bundle."
     Copy-RequiredFile (Join-Path $installerPublish 'printRxerInstaller.exe') (Join-Path $printRxerRoot 'printRxerSetup.exe')
@@ -457,7 +506,6 @@ Notes:
   Suite install guide: PrintRxerSuite-Install-Guide.html
   End-user guide: printRxer_HealthMailer_User_Guide.html
 "@
-    Write-BuildMetadata $printRxerRoot $Version $buildTimeUtc $gitCommit $gitRef $dirtyState
 
     Write-Step "Creating HealthMailer-only bundle."
     Copy-RequiredFile (Join-Path $healthMailerInstallerPublish 'HealthMailerInstaller.exe') (Join-Path $healthMailerRoot 'HealthMailerSetup.exe')
@@ -500,7 +548,15 @@ Notes:
   Suite install guide: PrintRxerSuite-Install-Guide.html
   End-user guide: printRxer_HealthMailer_User_Guide.html
 "@
-    Write-BuildMetadata $healthMailerRoot $Version $buildTimeUtc $gitCommit $gitRef $dirtyState
+
+    $signingState = "unsigned"
+    if (-not [string]::IsNullOrWhiteSpace($SignCertThumbprint)) {
+        $signingState = Invoke-BundleCodeSigning -BundleRoots @($suiteRoot, $printRxerRoot, $healthMailerRoot) -CertThumbprint $SignCertThumbprint -TimestampUrl $TimestampServer
+    }
+
+    Write-BuildMetadata $suiteRoot $Version $buildTimeUtc $gitCommit $gitRef $dirtyState $signingState
+    Write-BuildMetadata $printRxerRoot $Version $buildTimeUtc $gitCommit $gitRef $dirtyState $signingState
+    Write-BuildMetadata $healthMailerRoot $Version $buildTimeUtc $gitCommit $gitRef $dirtyState $signingState
 
     $printRxerZip = Join-Path $outputRootFull ("printRxer-" + $safeVersion + ".zip")
     $healthMailerZip = Join-Path $outputRootFull ("HealthMailer-" + $safeVersion + ".zip")

@@ -25,6 +25,10 @@ public sealed class RecipientSelectionDialog : Form
     private readonly Action? _previewPrescription;
     private readonly Func<RecipientRefreshResult>? _refreshRecipients;
     private readonly Label _recipientSourceLabel = new();
+    private readonly Label _matchCountLabel = new();
+    private readonly Label _countdownLabel = new();
+    private readonly Button _clearSearchButton = new();
+    private readonly Button _prepareButton;
     private readonly System.Windows.Forms.Timer _autoCloseTimer = new();
     private DateTimeOffset? _autoCloseStartedAtUtc;
     private RecipientRecord? _explicitlySelectedRecipient;
@@ -34,6 +38,8 @@ public sealed class RecipientSelectionDialog : Form
     private bool _subjectWasUserEdited;
     private bool _bodyWasUserEdited;
     private bool _attachmentFilenameWasUserEdited;
+    private System.Drawing.Image? _brandLogoImage;
+    private System.Drawing.Icon? _customIcon;
 
     public PickerSelection? Selection { get; private set; }
 
@@ -48,12 +54,16 @@ public sealed class RecipientSelectionDialog : Form
         _previewPrescription = previewPrescription;
         _refreshRecipients = refreshRecipients;
         _recipients = recipients.OrderBy(recipient => recipient.RecipientName, StringComparer.OrdinalIgnoreCase).ToList();
-        Text = "Choose Recipient";
-        Width = 1120;
+        Text = "Choose Recipient — printRxer";
+        Width = 1140;
         Height = 920;
         MinimumSize = new System.Drawing.Size(920, 760);
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
+        KeyPreview = true;
+        Font = new System.Drawing.Font("Segoe UI", 9.5F);
+        BackColor = System.Drawing.Color.FromArgb(245, 247, 250);
+        ForeColor = System.Drawing.Color.FromArgb(35, 49, 65);
 
         TryApplyIcon();
 
@@ -67,35 +77,38 @@ public sealed class RecipientSelectionDialog : Form
         TableLayoutPanel header = new()
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
+            ColumnCount = 3,
             AutoSize = true,
             Margin = new Padding(0, 0, 0, 10),
-            BackColor = System.Drawing.Color.FromArgb(245, 248, 252),
-            Padding = new Padding(14)
+            BackColor = System.Drawing.Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            Padding = new Padding(14, 12, 14, 12)
         };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        PictureBox logo = new() { Width = 80, Height = 80, SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 0, 14, 0) };
-        string brandImagePath = GetBrandImagePath();
-        if (File.Exists(brandImagePath))
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        PictureBox logo = new() { Width = 72, Height = 72, SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 0, 14, 0) };
+        _brandLogoImage = TryLoadUnlockedBitmap(GetBrandImagePath());
+        if (_brandLogoImage is not null)
         {
-            logo.Image = System.Drawing.Image.FromFile(brandImagePath);
+            logo.Image = _brandLogoImage;
         }
 
         Label heading = new()
         {
             Text = "Select the recipient and review the document before preparing it for scheduled sending." + Environment.NewLine +
-                "1. Search and select the correct pharmacy or clinician." + Environment.NewLine +
+                "1. Search and select the correct pharmacy or clinician (press Down from search to jump into list)." + Environment.NewLine +
                 "2. Review the document details, filename, subject, and message." + Environment.NewLine +
-                "3. Select Prepare for scheduled sending." + Environment.NewLine +
-                "For privacy, this window closes automatically after 03:00.",
+                "3. Select Prepare for scheduled sending (or press Ctrl+Enter).",
             AutoSize = true,
-            Font = new System.Drawing.Font(Font.FontFamily, 10, System.Drawing.FontStyle.Regular),
+            Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular),
             Dock = DockStyle.Fill,
             TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         };
+
         header.Controls.Add(logo, 0, 0);
         header.Controls.Add(heading, 1, 0);
+        header.Controls.Add(BuildPrivacyCountdownCard(), 2, 0);
         root.Controls.Add(header);
 
         root.Controls.Add(BuildPrintJobPanel(context));
@@ -106,12 +119,12 @@ public sealed class RecipientSelectionDialog : Form
         {
             Dock = DockStyle.Fill,
             Orientation = Orientation.Vertical,
-            SplitterWidth = 5,
+            SplitterWidth = 6,
             FixedPanel = FixedPanel.None,
             Panel1MinSize = 120,
             Panel2MinSize = 120,
-            BackColor = System.Drawing.Color.FromArgb(245, 248, 252),
-            Margin = new Padding(0, 0, 0, 0),
+            BackColor = System.Drawing.Color.FromArgb(245, 247, 250),
+            Margin = new Padding(0),
             TabStop = false
         };
         mainSplit.Panel1.Controls.Add(BuildRecipientColumn(string.IsNullOrWhiteSpace(recipientSourceText) ? "recipient list" : recipientSourceText));
@@ -130,33 +143,57 @@ public sealed class RecipientSelectionDialog : Form
         buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        buttons.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-        Button cancelButton = CreateFooterButton("Cancel", 100);
-        Button previewButton = CreateFooterButton("Preview document", 160);
-        Button prepareButton = CreateFooterButton("Prepare for scheduled sending", 220);
+        buttons.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        Button cancelButton = CreateFooterButton("Cancel", 104);
+        Button previewButton = CreateFooterButton("Preview document", 168);
+        _prepareButton = CreateFooterButton("Prepare for scheduled sending", 240);
         previewButton.Enabled = _previewPrescription is not null;
-        prepareButton.Enabled = false;
+        UpdatePrepareButtonVisualState(enabled: false);
         buttons.Controls.Add(cancelButton, 1, 0);
         buttons.Controls.Add(previewButton, 2, 0);
-        buttons.Controls.Add(prepareButton, 3, 0);
+        buttons.Controls.Add(_prepareButton, 3, 0);
         root.Controls.Add(buttons);
 
-        _searchBox.TextChanged += delegate { RefreshRecipients(); };
+        _searchBox.TextChanged += delegate
+        {
+            _clearSearchButton.Enabled = _searchBox.TextLength > 0;
+            RefreshRecipients();
+        };
+        _searchBox.KeyDown += HandleSearchBoxKeyDown;
         _subjectBox.TextChanged += delegate { if (!_suppressGeneratedFieldChangeTracking) _subjectWasUserEdited = true; };
         _bodyBox.TextChanged += delegate { if (!_suppressGeneratedFieldChangeTracking) _bodyWasUserEdited = true; };
         _attachmentFilenameBox.TextChanged += delegate { if (!_suppressGeneratedFieldChangeTracking) _attachmentFilenameWasUserEdited = true; };
-        _recipientGrid.SelectionChanged += delegate { RefreshPrepareState(prepareButton); };
-        _recipientGrid.CellClick += delegate { AcceptCurrentRecipientSelection(); RefreshPrepareState(prepareButton); };
+        _recipientGrid.SelectionChanged += delegate { RefreshPrepareState(_prepareButton); };
+        _recipientGrid.CellClick += delegate { AcceptCurrentRecipientSelection(); RefreshPrepareState(_prepareButton); };
+        _recipientGrid.CellDoubleClick += delegate
+        {
+            AcceptCurrentRecipientSelection();
+            RefreshPrepareState(_prepareButton);
+            if (_prepareButton.Enabled)
+            {
+                _prepareButton.Focus();
+            }
+        };
+        _recipientGrid.KeyDown += delegate(object? sender, KeyEventArgs args)
+        {
+            if (args.KeyCode == Keys.Enter && _explicitlySelectedRecipient is not null)
+            {
+                args.Handled = true;
+                args.SuppressKeyPress = true;
+                _prepareButton.Focus();
+            }
+        };
         _recipientGrid.KeyUp += delegate(object? sender, KeyEventArgs args)
         {
             if (args.KeyCode is Keys.Up or Keys.Down or Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End)
             {
                 AcceptCurrentRecipientSelection();
-                RefreshPrepareState(prepareButton);
+                RefreshPrepareState(_prepareButton);
             }
         };
+        KeyDown += HandleDialogKeyDown;
         previewButton.Click += delegate { PreviewPrescription(previewButton); };
-        prepareButton.Click += delegate { CompleteSelection(); };
+        _prepareButton.Click += delegate { CompleteSelection(); };
         cancelButton.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
         _autoCloseTimer.Interval = 1000;
         _autoCloseTimer.Tick += delegate { AutoCloseIfExpired(); };
@@ -169,38 +206,155 @@ public sealed class RecipientSelectionDialog : Form
             _searchBox.Focus();
         };
         FormClosing += delegate { _autoCloseTimer.Stop(); };
-        Disposed += delegate { _autoCloseTimer.Dispose(); };
+        Disposed += delegate
+        {
+            _autoCloseTimer.Dispose();
+            logo.Image = null;
+            _brandLogoImage?.Dispose();
+            _brandLogoImage = null;
+            _customIcon?.Dispose();
+            _customIcon = null;
+        };
 
         RefreshRecipients();
         InitialiseDocumentDefaults(context);
         UpdateSelectedRecipientField();
         PositionOnPrimaryWorkArea();
+        Load += delegate { SetInitialSplitterDistance(mainSplit); };
         Shown += delegate { SetInitialSplitterDistance(mainSplit); };
+        SetInitialSplitterDistance(mainSplit);
     }
 
     private void SetInitialSplitterDistance(SplitContainer split)
     {
-        RecipientPickerSplitterLayout layout = RecipientPickerLayout.CalculateMainSplitter(split.Width, split.SplitterWidth);
+        int effectiveWidth = split.Width > 200 ? split.Width : Math.Max(400, ClientSize.Width - Padding.Horizontal);
+        RecipientPickerSplitterLayout layout = RecipientPickerLayout.CalculateMainSplitter(effectiveWidth, split.SplitterWidth);
         split.Panel1MinSize = layout.Panel1MinSize;
         split.Panel2MinSize = layout.Panel2MinSize;
-        split.SplitterDistance = layout.SplitterDistance;
+        if (split.Width >= layout.Panel1MinSize + layout.Panel2MinSize + split.SplitterWidth)
+        {
+            split.SplitterDistance = layout.SplitterDistance;
+        }
+    }
+
+    private Control BuildPrivacyCountdownCard()
+    {
+        TableLayoutPanel card = new()
+        {
+            AutoSize = true,
+            ColumnCount = 1,
+            RowCount = 2,
+            Margin = new Padding(12, 0, 0, 0),
+            Padding = new Padding(10, 8, 10, 8),
+            BackColor = System.Drawing.Color.FromArgb(236, 243, 248)
+        };
+        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        _countdownLabel.Text = "Privacy timer: 03:00";
+        _countdownLabel.AutoSize = true;
+        _countdownLabel.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
+        _countdownLabel.ForeColor = System.Drawing.Color.FromArgb(24, 86, 111);
+        _countdownLabel.Margin = new Padding(0, 0, 0, 6);
+
+        Button extendButton = new()
+        {
+            Text = "+2 min",
+            Width = 90,
+            Height = 26,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = System.Drawing.Color.White,
+            ForeColor = System.Drawing.Color.FromArgb(24, 86, 111),
+            Margin = new Padding(0)
+        };
+        extendButton.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(160, 190, 208);
+        extendButton.Click += delegate
+        {
+            ExtendPrivacyTimeout(TimeSpan.FromMinutes(2));
+        };
+
+        card.Controls.Add(_countdownLabel, 0, 0);
+        card.Controls.Add(extendButton, 0, 1);
+        return card;
+    }
+
+    private void ExtendPrivacyTimeout(TimeSpan extension)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset started = _autoCloseStartedAtUtc ?? now;
+        TimeSpan remaining = RecipientPickerTimeout.Timeout - (now - started);
+        TimeSpan nextRemaining = TimeSpan.FromMinutes(Math.Min(10, Math.Max(0, remaining.TotalMinutes) + extension.TotalMinutes));
+        _autoCloseStartedAtUtc = now - (RecipientPickerTimeout.Timeout - nextRemaining);
+        UpdateCountdownDisplay(now);
+    }
+
+    private void HandleSearchBoxKeyDown(object? sender, KeyEventArgs args)
+    {
+        if (args.KeyCode == Keys.Down && _recipientGrid.Rows.Count > 0)
+        {
+            args.Handled = true;
+            _recipientGrid.Focus();
+            _recipientGrid.CurrentCell = _recipientGrid.Rows[0].Cells[0];
+            _recipientGrid.Rows[0].Selected = true;
+            AcceptCurrentRecipientSelection();
+            RefreshPrepareState(_prepareButton);
+        }
+        else if (args.KeyCode == Keys.Escape && _searchBox.TextLength > 0)
+        {
+            args.Handled = true;
+            args.SuppressKeyPress = true;
+            _searchBox.Clear();
+        }
+    }
+
+    private void HandleDialogKeyDown(object? sender, KeyEventArgs args)
+    {
+        if (args.Control && args.KeyCode == Keys.Enter && _prepareButton.Enabled)
+        {
+            args.Handled = true;
+            args.SuppressKeyPress = true;
+            CompleteSelection();
+        }
     }
 
     private static Button CreateFooterButton(string text, int width)
     {
-        return new Button
+        Button button = new()
         {
             Text = text,
             Width = width,
-            Height = 36,
-            MinimumSize = new System.Drawing.Size(width, 36),
-            MaximumSize = new System.Drawing.Size(width, 36),
+            Height = 40,
+            MinimumSize = new System.Drawing.Size(width, 40),
+            MaximumSize = new System.Drawing.Size(width, 40),
             Margin = new Padding(8, 0, 0, 0),
             Padding = new Padding(0),
             Anchor = AnchorStyles.Top | AnchorStyles.Right,
             TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
-            UseVisualStyleBackColor = true
+            FlatStyle = FlatStyle.Flat,
+            BackColor = System.Drawing.Color.White,
+            ForeColor = System.Drawing.Color.FromArgb(35, 49, 65)
         };
+        button.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(190, 203, 214);
+        button.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(231, 239, 245);
+        return button;
+    }
+
+    private void UpdatePrepareButtonVisualState(bool enabled)
+    {
+        _prepareButton.Enabled = enabled;
+        if (enabled)
+        {
+            _prepareButton.BackColor = System.Drawing.Color.FromArgb(24, 86, 111);
+            _prepareButton.ForeColor = System.Drawing.Color.White;
+            _prepareButton.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(24, 86, 111);
+            _prepareButton.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(30, 103, 131);
+        }
+        else
+        {
+            _prepareButton.BackColor = System.Drawing.Color.FromArgb(228, 234, 240);
+            _prepareButton.ForeColor = System.Drawing.Color.FromArgb(120, 132, 146);
+            _prepareButton.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(203, 213, 224);
+        }
     }
 
     private void ConfigureRecipientGrid()
@@ -214,19 +368,22 @@ public sealed class RecipientSelectionDialog : Form
         _recipientGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         _recipientGrid.RowHeadersVisible = false;
         _recipientGrid.AutoGenerateColumns = false;
+        _recipientGrid.RowTemplate.Height = 28;
+        _recipientGrid.ColumnHeadersHeight = 32;
         _recipientGrid.BackgroundColor = System.Drawing.Color.White;
-        _recipientGrid.BorderStyle = BorderStyle.None;
-        _recipientGrid.CellBorderStyle = DataGridViewCellBorderStyle.None;
+        _recipientGrid.BorderStyle = BorderStyle.FixedSingle;
+        _recipientGrid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
         _recipientGrid.RowHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         _recipientGrid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
         _recipientGrid.EnableHeadersVisualStyles = false;
-        _recipientGrid.ColumnHeadersDefaultCellStyle.BackColor = System.Drawing.SystemColors.Control;
-        _recipientGrid.ColumnHeadersDefaultCellStyle.ForeColor = System.Drawing.Color.Black;
-        _recipientGrid.ColumnHeadersDefaultCellStyle.SelectionBackColor = System.Drawing.Color.FromArgb(224, 228, 234);
-        _recipientGrid.ColumnHeadersDefaultCellStyle.SelectionForeColor = System.Drawing.Color.Black;
-        _recipientGrid.GridColor = System.Drawing.Color.White;
-        _recipientGrid.DefaultCellStyle.SelectionBackColor = System.Drawing.Color.FromArgb(226, 232, 240);
-        _recipientGrid.DefaultCellStyle.SelectionForeColor = System.Drawing.Color.Black;
+        _recipientGrid.ColumnHeadersDefaultCellStyle.BackColor = System.Drawing.Color.FromArgb(241, 245, 249);
+        _recipientGrid.ColumnHeadersDefaultCellStyle.ForeColor = System.Drawing.Color.FromArgb(35, 49, 65);
+        _recipientGrid.ColumnHeadersDefaultCellStyle.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
+        _recipientGrid.ColumnHeadersDefaultCellStyle.SelectionBackColor = System.Drawing.Color.FromArgb(241, 245, 249);
+        _recipientGrid.ColumnHeadersDefaultCellStyle.SelectionForeColor = System.Drawing.Color.FromArgb(35, 49, 65);
+        _recipientGrid.GridColor = System.Drawing.Color.FromArgb(237, 242, 247);
+        _recipientGrid.DefaultCellStyle.SelectionBackColor = System.Drawing.Color.FromArgb(216, 234, 244);
+        _recipientGrid.DefaultCellStyle.SelectionForeColor = System.Drawing.Color.FromArgb(17, 42, 58);
         _recipientGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Recipient", DataPropertyName = nameof(RecipientGridItem.RecipientName), Width = 240 });
         _recipientGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Email", DataPropertyName = nameof(RecipientGridItem.EmailAddress), Width = 260 });
         _recipientGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Aliases", DataPropertyName = nameof(RecipientGridItem.AliasesText), AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
@@ -240,13 +397,45 @@ public sealed class RecipientSelectionDialog : Form
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        panel.Controls.Add(BuildSectionTitle("Recipient"), 0, 0);
+        TableLayoutPanel headerRow = new() { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
+        headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        headerRow.Controls.Add(BuildSectionTitle("Recipient"), 0, 0);
+        _matchCountLabel.AutoSize = true;
+        _matchCountLabel.ForeColor = System.Drawing.Color.FromArgb(90, 105, 122);
+        _matchCountLabel.Margin = new Padding(8, 3, 0, 8);
+        headerRow.Controls.Add(_matchCountLabel, 1, 0);
+
+        panel.Controls.Add(headerRow, 0, 0);
         panel.Controls.Add(BuildRecipientSourcePanel(sourceText), 0, 1);
 
-        _searchBox.PlaceholderText = "Search recipients";
+        TableLayoutPanel searchRow = new() { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 4, 0, 8) };
+        searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        _searchBox.PlaceholderText = "Search pharmacy, clinician, location, or Healthmail address...";
         _searchBox.Dock = DockStyle.Fill;
-        _searchBox.Margin = new Padding(0, 4, 0, 8);
-        panel.Controls.Add(_searchBox, 0, 2);
+        _searchBox.Margin = Padding.Empty;
+
+        _clearSearchButton.Text = "Clear";
+        _clearSearchButton.Width = 58;
+        _clearSearchButton.Height = 25;
+        _clearSearchButton.Enabled = false;
+        _clearSearchButton.Margin = new Padding(6, 0, 0, 0);
+        _clearSearchButton.FlatStyle = FlatStyle.Flat;
+        _clearSearchButton.BackColor = System.Drawing.Color.White;
+        _clearSearchButton.ForeColor = System.Drawing.Color.FromArgb(55, 70, 88);
+        _clearSearchButton.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(190, 203, 214);
+        _clearSearchButton.Click += delegate
+        {
+            _searchBox.Clear();
+            _searchBox.Focus();
+        };
+
+        searchRow.Controls.Add(_searchBox, 0, 0);
+        searchRow.Controls.Add(_clearSearchButton, 1, 0);
+
+        panel.Controls.Add(searchRow, 0, 2);
         panel.Controls.Add(_recipientGrid, 0, 3);
         return panel;
     }
@@ -366,9 +555,13 @@ public sealed class RecipientSelectionDialog : Form
             AutoSize = true,
             Height = 28,
             Margin = new Padding(8, 0, 0, 0),
-            UseVisualStyleBackColor = true,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = System.Drawing.Color.White,
+            ForeColor = System.Drawing.Color.FromArgb(35, 49, 65),
             Enabled = _refreshRecipients is not null
         };
+        refreshButton.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(190, 203, 214);
+        refreshButton.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(231, 239, 245);
         refreshButton.Click += delegate { RefreshRecipientsFromCentral(refreshButton); };
 
         panel.Controls.Add(_recipientSourceLabel, 0, 0);
@@ -577,7 +770,14 @@ public sealed class RecipientSelectionDialog : Form
             filtered = filtered.Where(recipient => terms.All(term => recipient.SearchText.Contains(term, StringComparison.OrdinalIgnoreCase)));
         }
 
-        List<RecipientGridItem> items = filtered.Take(250).Select(recipient => new RecipientGridItem(recipient)).ToList();
+        List<RecipientRecord> matched = filtered.ToList();
+        List<RecipientGridItem> items = matched.Take(250).Select(recipient => new RecipientGridItem(recipient)).ToList();
+        _matchCountLabel.Text = string.IsNullOrWhiteSpace(query)
+            ? _recipients.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " available"
+            : (matched.Count > 250
+                ? "Showing 250 of " + matched.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " matches"
+                : matched.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " of " + _recipients.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " matching");
+
         _explicitlySelectedRecipient = null;
         _recipientGrid.DataSource = items;
         if (items.Count > 0)
@@ -588,6 +788,10 @@ public sealed class RecipientSelectionDialog : Form
         }
 
         UpdateSelectedRecipientField();
+        if (_prepareButton is not null)
+        {
+            UpdatePrepareButtonVisualState(enabled: false);
+        }
     }
 
     private void RefreshRecipientsFromCentral(Button refreshButton)
@@ -661,7 +865,7 @@ public sealed class RecipientSelectionDialog : Form
 
     private void RefreshPrepareState(Button prepareButton)
     {
-        prepareButton.Enabled = _explicitlySelectedRecipient is not null;
+        UpdatePrepareButtonVisualState(_explicitlySelectedRecipient is not null);
     }
 
     private void CompleteSelection()
@@ -692,9 +896,11 @@ public sealed class RecipientSelectionDialog : Form
 
     private void AutoCloseIfExpired()
     {
-        DateTimeOffset startedAt = _autoCloseStartedAtUtc ?? DateTimeOffset.UtcNow;
-        if (!RecipientPickerTimeout.ShouldAutoClose(startedAt, DateTimeOffset.UtcNow, Selection is not null))
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset startedAt = _autoCloseStartedAtUtc ?? now;
+        if (!RecipientPickerTimeout.ShouldAutoClose(startedAt, now, Selection is not null))
         {
+            UpdateCountdownDisplay(now);
             return;
         }
 
@@ -706,9 +912,44 @@ public sealed class RecipientSelectionDialog : Form
     private void StartAutoCloseTimer()
     {
         _autoCloseStartedAtUtc ??= DateTimeOffset.UtcNow;
+        UpdateCountdownDisplay(DateTimeOffset.UtcNow);
         if (!_autoCloseTimer.Enabled)
         {
             _autoCloseTimer.Start();
+        }
+    }
+
+    private void UpdateCountdownDisplay(DateTimeOffset nowUtc)
+    {
+        DateTimeOffset startedAt = _autoCloseStartedAtUtc ?? nowUtc;
+        TimeSpan remaining = RecipientPickerTimeout.Timeout - (nowUtc - startedAt);
+        if (remaining < TimeSpan.Zero)
+        {
+            remaining = TimeSpan.Zero;
+        }
+
+        int totalSeconds = (int)Math.Ceiling(remaining.TotalSeconds);
+        int minutes = totalSeconds / 60;
+        int seconds = totalSeconds % 60;
+        _countdownLabel.Text = $"Privacy timer: {minutes:00}:{seconds:00}";
+
+        if (_countdownLabel.Parent is Control card)
+        {
+            if (totalSeconds <= 15)
+            {
+                card.BackColor = System.Drawing.Color.FromArgb(254, 226, 226);
+                _countdownLabel.ForeColor = System.Drawing.Color.FromArgb(153, 27, 27);
+            }
+            else if (totalSeconds <= 45)
+            {
+                card.BackColor = System.Drawing.Color.FromArgb(254, 243, 199);
+                _countdownLabel.ForeColor = System.Drawing.Color.FromArgb(146, 64, 14);
+            }
+            else
+            {
+                card.BackColor = System.Drawing.Color.FromArgb(236, 243, 248);
+                _countdownLabel.ForeColor = System.Drawing.Color.FromArgb(24, 86, 111);
+            }
         }
     }
 
@@ -814,6 +1055,26 @@ public sealed class RecipientSelectionDialog : Form
         }
     }
 
+    private static System.Drawing.Image? TryLoadUnlockedBitmap(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            using MemoryStream stream = new(bytes);
+            using System.Drawing.Image loaded = System.Drawing.Image.FromStream(stream);
+            return new System.Drawing.Bitmap(loaded);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private void TryApplyIcon()
     {
         string path = GetBrandImagePath();
@@ -824,8 +1085,20 @@ public sealed class RecipientSelectionDialog : Form
 
         try
         {
-            using System.Drawing.Bitmap bitmap = new(path);
-            Icon = System.Drawing.Icon.FromHandle(bitmap.GetHicon());
+            byte[] bytes = File.ReadAllBytes(path);
+            using MemoryStream stream = new(bytes);
+            using System.Drawing.Bitmap source = new(stream);
+            using System.Drawing.Bitmap resized = new(source, new System.Drawing.Size(32, 32));
+            IntPtr handle = resized.GetHicon();
+            try
+            {
+                _customIcon = (System.Drawing.Icon)System.Drawing.Icon.FromHandle(handle).Clone();
+                Icon = _customIcon;
+            }
+            finally
+            {
+                DestroyIcon(handle);
+            }
         }
         catch
         {
@@ -899,6 +1172,9 @@ public sealed class RecipientSelectionDialog : Form
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
 }
 
 public static class RecipientPickerTimeout

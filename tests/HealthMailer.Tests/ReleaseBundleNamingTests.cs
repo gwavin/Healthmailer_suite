@@ -75,7 +75,7 @@ public sealed class ReleaseBundleNamingTests
         string form = File.ReadAllText(Path.Combine(repoRoot, "installers", "PrintRxerSuiteInstaller", "SuiteInstallerForm.cs"));
 
         Assert.Contains("Install printRxer printing machine", form, StringComparison.Ordinal);
-        Assert.Contains("component setup EXEs are internal under payload\\\\setup", form, StringComparison.Ordinal);
+        Assert.Contains("Choose an installation role above, or validate this computer", form, StringComparison.Ordinal);
         Assert.Contains("Install HealthMailer sending machine", form, StringComparison.Ordinal);
         Assert.Contains("Same-machine pilot: install both", form, StringComparison.Ordinal);
         Assert.Contains("Validate installation", form, StringComparison.Ordinal);

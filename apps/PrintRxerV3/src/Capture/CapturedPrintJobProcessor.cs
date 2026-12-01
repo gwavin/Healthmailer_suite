@@ -75,7 +75,8 @@ public sealed class CapturedPrintJobProcessor
         }
 
         TryCleanupCompletedPrintJobs();
-        PickerSelection? selection = SelectRecipient(captureDirectory, payloadPath, metadata);
+        ClinicalDocumentMetadata clinicalMetadata = ExtractClinicalMetadata(payloadPath);
+        PickerSelection? selection = SelectRecipient(captureDirectory, payloadPath, metadata, clinicalMetadata);
         if (selection is null)
         {
             string deferredDirectory = MoveDirectory(captureDirectory, GetDeferredRoot());
@@ -117,7 +118,7 @@ public sealed class CapturedPrintJobProcessor
             hash,
             DateTimeOffset.UtcNow,
             CaptureWorkstationIdentity(),
-            metadata.ToPrintJobOrigin(ClinicalDocumentMetadata.FromGlyphText(XpsTextExtractor.ExtractGlyphText(payloadPath))),
+            metadata.ToPrintJobOrigin(clinicalMetadata),
             selection with
             {
                 Body = AppendRecipientToBody(selection.Body, selection)
@@ -282,7 +283,12 @@ public sealed class CapturedPrintJobProcessor
             : "Capture submittingUserSid does not match the current Windows user SID.";
     }
 
-    private PickerSelection? SelectRecipient(string captureDirectory, string payloadPath, CaptureMetadata metadata)
+    private static ClinicalDocumentMetadata ExtractClinicalMetadata(string payloadPath)
+    {
+        return ClinicalDocumentMetadata.FromGlyphText(XpsTextExtractor.ExtractGlyphText(payloadPath));
+    }
+
+    private PickerSelection? SelectRecipient(string captureDirectory, string payloadPath, CaptureMetadata metadata, ClinicalDocumentMetadata clinicalMetadata)
     {
         if (_options.SelectRecipient is null)
         {
@@ -296,7 +302,6 @@ public sealed class CapturedPrintJobProcessor
             };
         }
 
-        ClinicalDocumentMetadata clinicalMetadata = ClinicalDocumentMetadata.FromGlyphText(XpsTextExtractor.ExtractGlyphText(payloadPath));
         return _options.SelectRecipient(new CapturedPrintJobContext
         {
             CaptureDirectory = captureDirectory,

@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.Versioning;
+using System.Text;
+using System.Text.Json;
 using System.Windows.Forms;
 
 namespace PrintRxerSuiteInstaller;
@@ -13,10 +15,20 @@ internal sealed class SuiteInstallerForm : Form
         Dock = DockStyle.Fill,
         Multiline = true,
         ReadOnly = true,
+        BackColor = Color.White,
+        ForeColor = Color.FromArgb(35, 49, 65),
+        BorderStyle = BorderStyle.FixedSingle,
         ScrollBars = ScrollBars.Vertical
     };
 
     private readonly Button[] _buttons;
+    private readonly Button[] _toolbarButtons;
+    private readonly Label _sessionBadge = CreatePostureBadge();
+    private readonly Label _printRxerBadge = CreatePostureBadge();
+    private readonly Label _healthMailerBadge = CreatePostureBadge();
+    private readonly Label _validationStatus = new() { AutoSize = true, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly ProgressBar _validationProgress = new() { Dock = DockStyle.Top, Style = ProgressBarStyle.Marquee, Visible = false };
+    private bool _validationRunning;
 
     public SuiteInstallerForm()
     {
@@ -24,16 +36,27 @@ internal sealed class SuiteInstallerForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(860, 620);
         Size = new Size(940, 700);
+        Font = new Font("Segoe UI", 10);
+        BackColor = Color.FromArgb(245, 247, 250);
+        ForeColor = Color.FromArgb(35, 49, 65);
         Icon = InstallerBranding.TryCreateIcon();
 
         Button installPrintRxer = CreateButton("Install printRxer printing machine", (_, _) => RunPrintRxerInstall());
         Button installHealthMailer = CreateButton("Install HealthMailer sending machine", (_, _) => RunSetup(SuitePaths.HealthMailerSetupPath, SetupKind.HealthMailer));
         Button sameMachinePilot = CreateButton("Same-machine pilot: install both", (_, _) => RunSameMachinePilot());
-        Button validate = CreateButton("Validate installation", (_, _) => RunValidation());
+        Button validate = CreateButton("Validate installation", async (_, _) => await RunValidationAsync());
         Button openLogs = CreateButton("Open logs folder", (_, _) => OpenLogsFolder());
         Button supportBundle = CreateButton("Create support bundle", (_, _) => CreateSupportBundle());
         Button uninstallRepair = CreateButton("Advanced / repair", (_, _) => ShowUninstallRepair());
         Button close = CreateButton("Close", (_, _) => Close());
+        foreach (Button primary in new[] { installPrintRxer, installHealthMailer })
+        {
+            primary.BackColor = Color.FromArgb(24, 86, 111);
+            primary.ForeColor = Color.White;
+            primary.FlatAppearance.BorderColor = primary.BackColor;
+            primary.FlatAppearance.MouseOverBackColor = Color.FromArgb(30, 103, 131);
+            primary.FlatAppearance.MouseDownBackColor = Color.FromArgb(17, 66, 87);
+        }
 
         _buttons = new[]
         {
@@ -47,48 +70,244 @@ internal sealed class SuiteInstallerForm : Form
             close
         };
 
+        Button copyOutputButton = CreateToolbarButton("Copy output", (_, _) => CopyStatusOutput());
+        Button saveReportButton = CreateToolbarButton("Save report...", (_, _) => SaveValidationReport());
+        _toolbarButtons = new[] { copyOutputButton, saveReportButton };
+
         TableLayoutPanel root = new()
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
+            RowCount = 6,
             Padding = new Padding(20)
         };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        root.Controls.Add(new Label
+        TableLayoutPanel titleRow = new()
+        {
+            Dock = DockStyle.Top,
+            Height = 38,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = new Padding(0, 0, 0, 6)
+        };
+        titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        titleRow.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        titleRow.Controls.Add(new Label
         {
             Text = "printRxer suite",
-            Font = new Font(SystemFonts.DefaultFont.FontFamily, 15, FontStyle.Bold),
+            Font = new Font("Segoe UI", 19, FontStyle.Bold),
             AutoSize = true,
-            Dock = DockStyle.Top
-        });
+            Dock = DockStyle.Left,
+            TextAlign = ContentAlignment.MiddleLeft
+        }, 0, 0);
+
+        FlowLayoutPanel postureStrip = new()
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = false,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            Padding = new Padding(0, 5, 0, 0),
+            Margin = Padding.Empty
+        };
+        postureStrip.Controls.Add(_healthMailerBadge);
+        postureStrip.Controls.Add(_printRxerBadge);
+        postureStrip.Controls.Add(_sessionBadge);
+        titleRow.Controls.Add(postureStrip, 1, 0);
+        root.Controls.Add(titleRow, 0, 0);
 
         root.Controls.Add(new Label
         {
             Text = "Choose a role: printRxer printing machine, HealthMailer sending machine, or same-machine pilot. Install HealthMailer as the Outlook/Healthmail sender user. printRxer printer capture may ask for administrator approval.",
-            Height = 42,
-            Dock = DockStyle.Top
-        });
+            Height = 44,
+            Dock = DockStyle.Top,
+            Margin = new Padding(0, 0, 0, 4)
+        }, 0, 1);
 
         TableLayoutPanel buttonGrid = new()
         {
             Dock = DockStyle.Top,
             AutoSize = true,
             ColumnCount = 2,
-            Padding = new Padding(0, 8, 0, 12)
+            Padding = new Padding(0, 4, 0, 4),
+            Margin = Padding.Empty
         };
         buttonGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         buttonGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
-        foreach (Button button in _buttons)
+        for (int i = 0; i < _buttons.Length; i++)
         {
+            Button button = _buttons[i];
+            button.Margin = (i % 2 == 0) ? new Padding(0, 0, 6, 10) : new Padding(6, 0, 0, 10);
             buttonGrid.Controls.Add(button);
         }
 
-        root.Controls.Add(buttonGrid);
-        root.Controls.Add(_statusText);
+        root.Controls.Add(buttonGrid, 0, 2);
+
+        TableLayoutPanel statusToolbar = new()
+        {
+            Dock = DockStyle.Top,
+            Height = 32,
+            ColumnCount = 3,
+            RowCount = 1,
+            Padding = Padding.Empty,
+            Margin = new Padding(0, 0, 0, 6)
+        };
+        statusToolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        statusToolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        statusToolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        statusToolbar.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+        _validationStatus.Text = "Ready — choose an action. Results appear below.";
+        statusToolbar.Controls.Add(_validationStatus, 0, 0);
+        statusToolbar.Controls.Add(copyOutputButton, 1, 0);
+        statusToolbar.Controls.Add(saveReportButton, 2, 0);
+
+        root.Controls.Add(statusToolbar, 0, 3);
+        root.Controls.Add(_validationProgress, 0, 4);
+        root.Controls.Add(_statusText, 0, 5);
+        for (int row = 0; row < 5; row++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         Controls.Add(root);
-        AppendStatus("Ready. Use this suite installer as the front door; component setup EXEs are internal under payload\\setup.");
+        FormClosing += (_, e) => { if (_validationRunning) e.Cancel = true; };
+        RefreshPostureBadges();
+        AppendStatus("Ready. Choose an installation role above, or validate this computer to review its current status.");
+    }
+
+    private static Label CreatePostureBadge()
+    {
+        return new Label
+        {
+            AutoSize = true,
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+            Padding = new Padding(8, 4, 8, 4),
+            Margin = new Padding(6, 0, 0, 4),
+            BackColor = Color.FromArgb(232, 238, 245),
+            ForeColor = Color.FromArgb(51, 65, 85)
+        };
+    }
+
+    private static Button CreateToolbarButton(string text, EventHandler click)
+    {
+        Button button = new()
+        {
+            Text = text,
+            AutoSize = true,
+            Height = 28,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 8.75F),
+            BackColor = Color.White,
+            ForeColor = Color.FromArgb(35, 49, 65),
+            Margin = new Padding(8, 0, 0, 0),
+            Padding = new Padding(8, 0, 8, 0)
+        };
+        button.FlatAppearance.BorderColor = Color.FromArgb(190, 203, 214);
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(231, 239, 245);
+        button.Click += click;
+        return button;
+    }
+
+    private void RefreshPostureBadges()
+    {
+        bool isAdmin = ProcessRunner.IsAdministrator();
+        _sessionBadge.Text = Environment.UserName + (isAdmin ? " (Admin)" : " (Standard user)");
+        _sessionBadge.BackColor = isAdmin ? Color.FromArgb(224, 242, 254) : Color.FromArgb(232, 238, 245);
+        _sessionBadge.ForeColor = isAdmin ? Color.FromArgb(12, 74, 110) : Color.FromArgb(51, 65, 85);
+
+        bool printRxerInstalled = File.Exists(SuitePaths.PrintRxerInstalledExePath);
+        _printRxerBadge.Text = printRxerInstalled ? "printRxer: Installed" : "printRxer: Not installed";
+        _printRxerBadge.BackColor = printRxerInstalled ? Color.FromArgb(220, 252, 231) : Color.FromArgb(241, 245, 249);
+        _printRxerBadge.ForeColor = printRxerInstalled ? Color.FromArgb(22, 101, 52) : Color.FromArgb(100, 116, 139);
+
+        (string hmLabel, Color hmBack, Color hmFore) = ReadHealthMailerPosture();
+        _healthMailerBadge.Text = hmLabel;
+        _healthMailerBadge.BackColor = hmBack;
+        _healthMailerBadge.ForeColor = hmFore;
+    }
+
+    private static (string Label, Color Back, Color Fore) ReadHealthMailerPosture()
+    {
+        if (!File.Exists(SuitePaths.HealthMailerInstalledExePath))
+        {
+            return ("HealthMailer: Not installed", Color.FromArgb(241, 245, 249), Color.FromArgb(100, 116, 139));
+        }
+
+        try
+        {
+            if (File.Exists(SuitePaths.HealthMailerConfigPath))
+            {
+                using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(SuitePaths.HealthMailerConfigPath));
+                if (doc.RootElement.TryGetProperty("SendMail", out JsonElement sendMail) && sendMail.ValueKind == JsonValueKind.True)
+                {
+                    return ("HealthMailer: Live send", Color.FromArgb(220, 252, 231), Color.FromArgb(22, 101, 52));
+                }
+
+                return ("HealthMailer: Dry-run", Color.FromArgb(254, 243, 199), Color.FromArgb(146, 64, 14));
+            }
+        }
+        catch
+        {
+        }
+
+        return ("HealthMailer: Installed", Color.FromArgb(220, 252, 231), Color.FromArgb(22, 101, 52));
+    }
+
+    private void CopyStatusOutput()
+    {
+        if (string.IsNullOrWhiteSpace(_statusText.Text))
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(_statusText.Text);
+            _validationStatus.Text = "Copied suite output to clipboard.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not copy output to clipboard:\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void SaveValidationReport()
+    {
+        try
+        {
+            Directory.CreateDirectory(SuitePaths.SupportOutputRoot);
+            using SaveFileDialog dialog = new()
+            {
+                Title = "Save suite validation report",
+                InitialDirectory = SuitePaths.SupportOutputRoot,
+                FileName = "printRxerSuite-validation-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt",
+                Filter = "Text report (*.txt)|*.txt|All files (*.*)|*.*",
+                DefaultExt = "txt"
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            StringBuilder report = new();
+            report.AppendLine("printRxer Suite Validation & Activity Report");
+            report.AppendLine("Generated: " + DateTimeOffset.Now.ToString("O"));
+            report.AppendLine("Machine:   " + Environment.MachineName);
+            report.AppendLine("Session:   " + _sessionBadge.Text);
+            report.AppendLine("Posture:   " + _printRxerBadge.Text + " | " + _healthMailerBadge.Text);
+            report.AppendLine("Summary:   " + _validationStatus.Text);
+            report.AppendLine(new string('-', 72));
+            report.AppendLine(_statusText.Text.TrimEnd());
+            File.WriteAllText(dialog.FileName, report.ToString(), Encoding.UTF8);
+            _validationStatus.Text = "Saved report: " + Path.GetFileName(dialog.FileName);
+            AppendStatus("Saved validation report to: " + dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not save validation report:\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void RunSameMachinePilot()
@@ -116,8 +335,16 @@ internal sealed class SuiteInstallerForm : Form
             Text = text,
             Width = 400,
             Height = 48,
+            Dock = DockStyle.Fill,
+            AutoSize = false,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.White,
+            ForeColor = Color.FromArgb(35, 49, 65),
             Margin = new Padding(0, 0, 12, 12)
         };
+        button.FlatAppearance.BorderColor = Color.FromArgb(190, 203, 214);
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(231, 239, 245);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(216, 229, 239);
         button.Click += click;
         return button;
     }
@@ -599,7 +826,7 @@ internal sealed class SuiteInstallerForm : Form
         });
     }
 
-    private void RunValidation()
+    private async Task RunValidationAsync()
     {
         if (!File.Exists(SuitePaths.ValidationScriptPath))
         {
@@ -607,12 +834,44 @@ internal sealed class SuiteInstallerForm : Form
             return;
         }
 
-        RunUserAction(() =>
+        if (_validationRunning) return;
+        _validationRunning = true;
+        SetBusy(true);
+        _validationProgress.Visible = true;
+        _validationStatus.Text = "Checking installation… This check does not send email or repair the installation.";
+        AppendStatus("Validation started. Results will appear below. Shared-folder checks may take time; the check stops after two minutes.");
+        IProgress<string> progress = new Progress<string>(AppendStatus);
+        try
         {
-            AppendStatus("Running validation checks.");
-            string output = ProcessRunner.PowerShellFile(SuitePaths.ValidationScriptPath, requireSuccess: false);
-            AppendStatus(string.IsNullOrWhiteSpace(output) ? "Validation completed with no text output." : output);
-        });
+            ProcessResult result = await Task.Run(() => ProcessRunner.RunForResult(
+                "powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + SuitePaths.ValidationScriptPath + "\"",
+                progress: progress, timeout: TimeSpan.FromMinutes(2)));
+            _validationStatus.Text = string.IsNullOrWhiteSpace(result.Output)
+                ? "Validation returned no details. The installation could not be confirmed."
+                : result.ExitCode switch
+                {
+                    0 => "Validation completed. Review the health status and any not-installed notices below.",
+                    1 => "Validation needs attention. Review the warnings or errors below.",
+                    2 => "Validation found critical issues. Review the details below with IT.",
+                    _ => "Validation could not complete (exit code " + result.ExitCode + "). Review the details below."
+                };
+            AppendStatus(_validationStatus.Text);
+            MessageBox.Show(this, _validationStatus.Text, "Installation validation",
+                MessageBoxButtons.OK, result.ExitCode == 0 && !string.IsNullOrWhiteSpace(result.Output) ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+        catch (Exception ex)
+        {
+            _validationStatus.Text = "Validation could not complete. See the details below.";
+            AppendStatus("Validation failed: " + ex.Message);
+            MessageBox.Show(this, ex.Message, "Installation validation", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            _validationRunning = false;
+            _validationProgress.Visible = false;
+            RefreshPostureBadges();
+            SetBusy(false);
+        }
     }
 
     private void OpenLogsFolder()
@@ -774,6 +1033,7 @@ internal sealed class SuiteInstallerForm : Form
         }
         finally
         {
+            RefreshPostureBadges();
             SetBusy(false);
         }
     }
@@ -783,16 +1043,11 @@ internal sealed class SuiteInstallerForm : Form
         foreach (Button button in _buttons)
         {
             button.Enabled = !busy;
-            if (busy)
-            {
-                button.Tag ??= button.Text;
-                button.Text = button.Text == "Close" ? "Working..." : button.Text;
-            }
-            else if (button.Tag is string originalText)
-            {
-                button.Text = originalText;
-                button.Tag = null;
-            }
+        }
+
+        foreach (Button toolbarButton in _toolbarButtons)
+        {
+            toolbarButton.Enabled = !busy;
         }
 
         Cursor = busy ? Cursors.WaitCursor : Cursors.Default;

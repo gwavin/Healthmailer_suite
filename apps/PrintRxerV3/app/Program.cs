@@ -41,7 +41,7 @@ public static class Program
 
         string outputRoot = GetOption(args, "--output", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "printRxer", "handoff"));
         string packageDirectory = PreviewPackageCreator.CreateSamplePackage(outputRoot);
-        WindowsInformationAlert.Show(UserNotificationMessageBuilder.BuildPackageReadyMessage(packageDirectory));
+        WindowsInformationAlert.Show(UserNotificationMessageBuilder.BuildPackageReadyMessage(packageDirectory), waitForCompletion: true);
         Console.WriteLine("Created printRxer preview handoff package:");
         Console.WriteLine(packageDirectory);
         return 0;
@@ -59,11 +59,11 @@ public static class Program
 
         if (result.PackageCreated && !string.IsNullOrWhiteSpace(result.PackageDirectory))
         {
-            WindowsInformationAlert.Show(UserNotificationMessageBuilder.BuildPackageReadyMessage(result.PackageDirectory));
+            WindowsInformationAlert.Show(UserNotificationMessageBuilder.BuildPackageReadyMessage(result.PackageDirectory), waitForCompletion: true);
         }
         else if (result.Outcome.Equals("PackagePublishDeferred", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(result.LocalPackageDirectory))
         {
-            WindowsInformationAlert.Show(UserNotificationMessageBuilder.BuildPackageQueuedMessage(result.LocalPackageDirectory));
+            WindowsInformationAlert.Show(UserNotificationMessageBuilder.BuildPackageQueuedMessage(result.LocalPackageDirectory), waitForCompletion: true);
         }
         Console.WriteLine("Created printRxer handoff package from captured print:");
         Console.WriteLine(result.PackageDirectory ?? "(no package created)");
