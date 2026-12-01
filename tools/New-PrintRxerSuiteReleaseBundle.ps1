@@ -82,6 +82,14 @@ function Write-Manifest {
         Sort-Object FullName |
         ForEach-Object {
             $relative = $_.FullName.Substring($rootWithSlash.Length).Replace('\', '/')
+            $excluded = ($relative -ieq 'SHA256SUMS.txt') -or
+                ($relative -like '*.log') -or
+                ($relative -like '*/bin/logs/*') -or
+                ($relative -like 'bin/logs/*') -or
+                ($relative -like '*/_publish/*')
+            if ($excluded) {
+                return
+            }
             $hash = Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256
             $hash.Hash.ToLowerInvariant() + "  " + $relative
         }

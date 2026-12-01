@@ -1,3 +1,4 @@
+using PrintRxer.Shared;
 using System.Text.Json;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -17,6 +18,8 @@ internal static class PrintRxerInstaller
     public static void Install(InstallOptions options, Action<string> log)
     {
         InstallerPaths.ValidateSecurityBoundaries();
+        log("Verifying release bundle hashes.");
+        ReleaseManifest.Verify(InstallerPaths.BundleRoot, ReleaseManifest.EnumeratePayloadFiles(InstallerPaths.BundleRoot));
 
         if (!Directory.Exists(InstallerPaths.PayloadPublishRoot))
         {

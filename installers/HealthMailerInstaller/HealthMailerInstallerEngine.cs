@@ -1,3 +1,4 @@
+using PrintRxer.Shared;
 using System.Text.Json;
 using System.Security.Principal;
 
@@ -7,6 +8,8 @@ internal static class HealthMailerInstallerEngine
 {
     public static void Install(InstallOptions options, Action<string> log)
     {
+        log("Verifying release bundle hashes.");
+        ReleaseManifest.Verify(InstallerPaths.BundleRoot, ReleaseManifest.EnumeratePayloadFiles(InstallerPaths.BundleRoot));
         if (!Directory.Exists(InstallerPaths.PayloadPublishRoot))
         {
             throw new DirectoryNotFoundException("The installer payload is missing: " + InstallerPaths.PayloadPublishRoot);

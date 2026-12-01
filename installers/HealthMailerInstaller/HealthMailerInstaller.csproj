@@ -14,5 +14,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\src\shared\WindowsPowerShellHost.cs" Link="Shared\WindowsPowerShellHost.cs" />
+    <Compile Include="..\..\src\shared\ReleaseManifest.cs" Link="Shared\ReleaseManifest.cs" />
   </ItemGroup>
 </Project>
