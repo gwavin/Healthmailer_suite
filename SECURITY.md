@@ -136,4 +136,4 @@ Uninstall removes the tasks, printer, port monitor, application files, and any c
 
 ## Signing, SBOM, and License
 
-Release binaries and PowerShell scripts should be Authenticode-signed and timestamped with an IT- or publisher-provided certificate. See [CODE-SIGNING.md](docs/CODE-SIGNING.md) and `tools\Sign-PrintRxer.ps1`. Generate a CycloneDX SBOM with `tools\New-PrintRxerSbom.ps1` after publishing; this suite has no third-party NuGet dependencies, so the SBOM lists first-party components plus the shared .NET 10 Desktop Runtime. A public license has not been chosen yet; see `LICENSE`.
+Release binaries and PowerShell scripts should be Authenticode-signed and timestamped with an IT- or publisher-provided certificate. See [CODE-SIGNING.md](docs/CODE-SIGNING.md) and `tools\Sign-PrintRxer.ps1`. Generate a CycloneDX SBOM with `tools\New-PrintRxerSbom.ps1` after publishing; this suite has no third-party NuGet dependencies, so the SBOM lists first-party components plus the shared .NET 10 Desktop Runtime. First-party code is licensed under the MIT License; see `LICENSE`.

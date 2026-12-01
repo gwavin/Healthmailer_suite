@@ -52,7 +52,7 @@ The generated ZIPs are written under `dist\`. For normal installation, use `prin
 
 `Validate installation` shows live progress and check details in the suite window (including scheduled tasks, printer capture queue readiness, HealthMailer live-send vs dry-run mode, classic Outlook COM registration, system free disk space, and port monitor ACLs), followed by a completion message. It checks local suite health; it does not send email or repair the installation. A stalled check stops after two minutes. Results remain in the window and can be copied in one click (`Copy output`) or exported to a timestamped diagnostic report (`Save report...`).
 
-See [Signing HealthMailer releases](docs/CODE-SIGNING.md) and `tools\Sign-PrintRxer.ps1` for the IT signing arrangement and `-SignCertThumbprint` Authenticode signing stage in `New-PrintRxerSuiteReleaseBundle.ps1`. After publishing, generate a CycloneDX SBOM with `tools\New-PrintRxerSbom.ps1`. A license has not been chosen yet; see [LICENSE](LICENSE). Security, data flow, share permissions, and installer changes are documented in [SECURITY.md](SECURITY.md) and [HANDOFF-FOLDER-SETUP.md](docs/HANDOFF-FOLDER-SETUP.md).
+See [Signing HealthMailer releases](docs/CODE-SIGNING.md) and `tools\Sign-PrintRxer.ps1` for the IT signing arrangement and `-SignCertThumbprint` Authenticode signing stage in `New-PrintRxerSuiteReleaseBundle.ps1`. After publishing, generate a CycloneDX SBOM with `tools\New-PrintRxerSbom.ps1`. This suite is licensed under the MIT License; see [LICENSE](LICENSE). Security, data flow, share permissions, and installer changes are documented in [SECURITY.md](SECURITY.md) and [HANDOFF-FOLDER-SETUP.md](docs/HANDOFF-FOLDER-SETUP.md).
 
 Normal IT handoff starts with `PrintRxerSuiteInstaller.exe --smoke-test` from the extracted bundle folder. It validates the bundle layout without installing anything and writes `PrintRxerSuiteInstaller.smoke-test.log` beside the suite installer where possible. The full deterministic deployment flow is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -92,6 +92,6 @@ Clean lab reset is explicit:
 - printRxer is installed once per machine. Its watcher scheduled task is registered for all interactive Windows users so shared workstations start a user-scoped watcher when each user logs on.
 - HealthMailer must be installed and run as the intended Outlook/Healthmail sender Windows user; Outlook COM automation depends on that signed-in user profile.
 
-## Licensing Status
+## License
 
-This project is currently maintained as a development/prototype repository. No public open-source licence has yet been applied. Do not redistribute or reuse without explicit permission from the repository owner.
+This project is licensed under the MIT License. Copyright (c) 2026 Gavin Horan. See [LICENSE](LICENSE).
