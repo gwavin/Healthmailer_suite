@@ -226,8 +226,7 @@ function Test-PrebuiltDriverPackageAvailable {
         (Test-Path -LiteralPath $infPath) -and
         (Test-Path -LiteralPath $catalogPath) -and
         (Test-Path -LiteralPath (Join-Path $packageRoot 'amd64\PrintRxerXpsDrv.gpd')) -and
-        (Test-Path -LiteralPath (Join-Path $packageRoot 'amd64\PrintRxer-pipelineconfig.xml')) -and
-        (Test-Path -LiteralPath (Join-Path $packageRoot 'amd64\PrintConfig.dll'))
+        (Test-Path -LiteralPath (Join-Path $packageRoot 'amd64\PrintRxer-pipelineconfig.xml'))
     )
 }
 

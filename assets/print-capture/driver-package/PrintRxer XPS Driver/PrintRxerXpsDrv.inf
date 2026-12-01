@@ -23,7 +23,6 @@ CoreDriverSections="{D20EA372-DD35-4950-9ED8-A6335AFE79F5},XPSDRV.OEM"
 [PRINTRX_XPS_FILES]
 PrintRxer-pipelineconfig.xml
 PrintRxerXpsDrv.gpd
-PrintConfig.dll
 
 [PRINTRX_XPS.Services]
 AddService = , %SPSVCINST_ASSOCSERVICE%
@@ -34,7 +33,6 @@ PRINTRX_XPS_FILES=66000
 [SourceDisksFiles]
 PrintRxerXpsDrv.gpd         = 1
 PrintRxer-pipelineconfig.xml = 1
-PrintConfig.dll             = 1
 
 [PrinterPackageInstallation.amd64]
 PackageAware=TRUE

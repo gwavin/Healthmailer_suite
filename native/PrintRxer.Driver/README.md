@@ -26,6 +26,7 @@ The design goal is:
 - preserve an XPS-compatible render path for the managed agent
 - install under queue name `printRxer`
 - use driver name `PrintRxer XPS Driver`
+- depend on the inbox Microsoft XPS core driver for `mxdwdrv.dll` and `PrintConfig.dll` rather than redistributing those Windows files
 
 ## Safety-Relevant Notes
 
